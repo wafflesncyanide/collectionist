@@ -1,0 +1,4 @@
+{# Discogs' API terms require both notices, with these words. The link goes to the page the data came from. #}
+{% set release = typed.source_id if typed else item.source_id if item else "" %}
+<p class="soft credit"><a href="https://www.discogs.com/{{ discogs_page or ('release/' ~ release if release else '') }}" rel="noopener" target="_blank">Data provided by Discogs.</a>
+This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>

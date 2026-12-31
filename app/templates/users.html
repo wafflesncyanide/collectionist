@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block main %}
+<h1>Accounts</h1>
+<p class="soft">Admins manage accounts. Nobody, admins included, can see another person's collections unless they've been shared with them.</p>
+<ul class="rows card">
+{% for p in accounts %}
+  <li><details>
+    <summary><b>{{ p.display_name }}</b> <span class="soft">{{ p.username }}, {{ p.role }}{% if p.role == "child" %} looked after by {{ adults_of[p.id]|map(attribute="display_name")|join(" and ") }}{% endif %}{% if not p.active %}, turned off{% endif %}</span></summary>
+    <div class="inside">
+      <form method="post" action="/users/{{ p.id }}/password">
+        <label>New password for {{ p.display_name }} <input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+        <button class="btn">Set password</button>
+      </form>
+      {% if p.id != user.id %}
+      <form method="post" action="/users/{{ p.id }}/active">
+        <input type="hidden" name="active" value="{{ 0 if p.active else 1 }}">
+        <p class="soft">{{ "Turning an account off signs them out and keeps everything they've added." if p.active else "They can't sign in right now." }}</p>
+        <button class="btn">{{ "Turn off" if p.active else "Turn on" }}</button>
+      </form>
+      {% if p.role == "child" %}<form method="post" action="/users/{{ p.id }}/graduate"><p><b>Make this a regular account.</b> {{ p.display_name }} keeps everything, and the adults who look after them lose control of the account.</p>
+        {% if p.id in has_siblings %}<label class="check"><input type="checkbox" name="keep_family" value="1" checked> Let them keep sharing with their brothers and sisters</label>{% endif %}
+        <button class="btn">Make this a regular account</button></form>{% endif %}
+      {% if p.role != "admin" and p.id not in has_children %}<form method="post" action="/users/{{ p.id }}/child">
+        <label>{{ "Change who looks after this child" if p.role == "child" else "Make this a child's account, looked after by" }} <small>{{ "This replaces the adults above." if p.role == "child" else "Sharing outside that adult's family stops, and any Discogs token is removed." }}</small>
+        <select name="adult" required><option value="">Choose an adult</option>{% for a in accounts if a.role != "child" and a.active and a.id != p.id %}<option value="{{ a.id }}">{{ a.display_name }} ({{ a.username }})</option>{% endfor %}</select></label>
+        <button class="btn">{{ "Change adult" if p.role == "child" else "Make this a child's account" }}</button></form>{% endif %}
+      {% endif %}
+    </div>
+  </details></li>
+{% endfor %}
+</ul>
+<form class="card" id="sharing" method="post" action="/users/sharing">
+  <h2>Who can share with whom</h2>
+  <label class="check"><input type="radio" name="who" value="connected"{% if not open_to_all %} checked{% endif %}> <span>Only people who have connected <small>They send each other a link first, and don't see anyone else's name. Best if people here don't all know each other.</small></span></label>
+  <label class="check"><input type="radio" name="who" value="everyone"{% if open_to_all %} checked{% endif %}> <span>Everyone with an account <small>No links needed, and every adult sees every other adult's name. Best for one household.</small></span></label>
+  <p class="soft">Changing this never shares anything, and never stops anything that's already shared. Children can only ever share with their family.</p>
+  <button class="main">Save</button>
+</form>
+<form class="card" id="invites" method="post" action="/users/invites">
+  <h2>Child accounts</h2>
+  <label class="check"><input type="checkbox" name="child_invites" value="1"{% if child_invites %} checked{% endif %}> <span>Adults can invite children <small>From Your people, with a link that works once. Only admins can add adults.</small></span></label>
+  <button class="main">Save</button>
+</form>
+<form class="card narrow" method="post" action="/users">
+  <h2>Add someone</h2>
+  <label>Name <input name="display_name" value="{{ typed.display_name }}" maxlength="80" required></label>
+  <label>Username <input name="username" value="{{ typed.username }}" autocapitalize="none" autocomplete="off" required></label>
+  <label>First password <small>At least 10 characters. They can change it later.</small><input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+  <label>Role <select name="role"><option value="member">Member</option><option value="admin"{% if typed.role == "admin" %} selected{% endif %}>Admin</option></select></label>
+  {% if not open_to_all %}<label class="check"><input type="checkbox" name="connect" value="1"{% if not typed or typed.connect %} checked{% endif %}> Connect us, so we can share with each other</label>{% endif %}
+  <button class="main">Add account</button>
+</form>
+{% endblock %}

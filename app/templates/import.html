@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Import {{ record.file_name }}{% endblock %}
+{% macro items(n) %}{{ n }} {{ "item" if n == 1 else "items" }}{% endmacro %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}/csv">← Import and export</a></p>
+<h1>Import {{ record.file_name }}</h1>
+<p class="soft">{{ plan.count }} {{ "row" if plan.count == 1 else "rows" }}. Nothing is saved until you choose Import.</p>
+{% if changed %}<p class="alert" role="alert">You changed something, so nothing was imported yet. Here's the new preview.</p>{% endif %}
+{% if plan.error %}<p class="alert" role="alert">{{ plan.error }}</p>{% endif %}
+<form method="post" action="/imports/{{ record.id }}">
+  <input type="hidden" name="seen" value="{{ plan.seen }}">
+  <section class="card"><h2>Where each column goes</h2>
+    <div class="form below">{% for name in plan.names %}{% set n = loop.index0 %}
+      <label>{{ name }} <small>{% if plan.examples[n] %}Such as {{ plan.examples[n]|truncate(40) }}{% else %}Always blank{% endif %}</small>
+        <select name="c{{ n }}"><option value="">Don't import</option>{% for key, label, _ in plan.targets %}<option value="{{ key }}"{% if key == plan.chosen[n] %} selected{% endif %}>{{ label }}</option>{% endfor %}<option value="new"{% if plan.chosen[n] == "new" %} selected{% endif %}>A new text field</option></select></label>{% endfor %}
+    </div></section>
+  {% for n, values in plan.choices.items() %}<section class="card"><h2>Values in {{ plan.names[n] }}</h2>
+    <p class="soft">These aren't written the same way as your choices. Say what each one means.</p>
+    <div class="form below">{% for value, wanted in values %}
+      <label>{{ value }} <select name="v{{ n }}:{{ value }}"><option value="{{ ADD }}">Add it as a new choice</option><option value=""{% if not wanted %} selected{% endif %}>Leave blank</option>{% for o in plan.options[n] %}<option{% if o == wanted %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>{% endfor %}
+    </div></section>{% endfor %}
+  <section class="card"><h2>What will happen</h2>
+    <div class="form below">
+      {% if plan.dates %}<label>Read a date like 3/4/2026 as <select name="dates"><option value="month">March 4</option><option value="day"{% if plan.dates == "day" %} selected{% endif %}>April 3</option></select></label>{% endif %}
+      <label>Things you already have <select name="again"><option value="skip">Skip them</option><option value="add"{% if plan.again %} selected{% endif %}>Add them again</option></select></label>
+    </div>
+    {% if not plan.error %}
+    <p class="below"><b>{{ items(plan.add|length) }} will be added.</b>{% if plan.have %} {{ plan.have|length }} will be skipped because you already have {{ "it" if plan.have|length == 1 else "them" }}.{% endif %}</p>
+    {% if plan.have %}<details><summary>Show what will be skipped</summary><p class="soft">{{ plan.have[:50]|join("; ") }}{% if plan.have|length > 50 %}; and {{ plan.have|length - 50 }} more{% endif %}</p></details>{% endif %}
+    {% if plan.problems %}<div class="alert"><b>{{ plan.problems|length }} {{ "thing" if plan.problems|length == 1 else "things" }} couldn't be read</b><ul>{% for row, message in plan.problems[:20] %}<li>Row {{ row }}. {{ message }}</li>{% endfor %}</ul>{% if plan.problems|length > 20 %}And {{ plan.problems|length - 20 }} more.{% endif %}</div>{% endif %}
+    {% if plan.add %}<h3>The first {{ [plan.add|length, 3]|min if plan.add|length > 1 else "one" }}</h3>
+    <ul class="rows">{% for i in plan.add[:3] %}<li><b>{{ i.title }}</b><br><span class="soft">
+      {%- for key, label in plan.columns %}
+        {%- set value = show(plan.fields[key], i.custom.get(key[1:])) if key in plan.fields else i.acquired|nice_date if key == "acquired" else ("%.2f"|format(i.price_cents / 100) if i.price_cents is not none else "") if key == "price" else i[key] %}
+        {%- if value %}{{ label }}: {{ value|string|truncate(80) }}. {% endif %}
+      {%- endfor %}</span></li>{% endfor %}</ul>{% endif %}
+    {% endif %}
+    <div class="acts below"><button class="btn" name="do" value="check">Update preview</button>
+      {% if plan.add and not plan.error %}<button class="main" name="do" value="import">Import {{ items(plan.add|length) }}</button>{% endif %}</div>
+  </section>
+</form>
+{% endblock %}

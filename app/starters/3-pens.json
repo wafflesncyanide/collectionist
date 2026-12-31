@@ -1,0 +1,15 @@
+{
+  "name": "Pens",
+  "title_label": "Model",
+  "cover_shape": "wide",
+  "look": "tray",
+  "pick_event": "picked",
+  "holds": "pens",
+  "fields": [
+    {"label": "Brand", "type": "text", "role": "subtitle"},
+    {"label": "Nib size", "type": "dropdown", "options": ["Extra fine", "Fine", "Medium", "Broad", "Double broad", "Stub", "Italic", "Flex"]},
+    {"label": "Nib material", "type": "dropdown", "options": ["Steel", "14k gold", "18k gold", "21k gold", "Titanium"]},
+    {"label": "Filling system", "type": "dropdown", "options": ["Cartridge/converter", "Piston", "Vacuum", "Lever", "Aerometric", "Eyedropper", "Button"]},
+    {"label": "Color", "type": "color", "role": "color"}
+  ]
+}

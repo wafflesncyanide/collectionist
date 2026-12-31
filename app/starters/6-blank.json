@@ -1,0 +1,8 @@
+{
+  "name": "Something else",
+  "title_label": "Name",
+  "cover_shape": "portrait",
+  "look": "shelf",
+  "pick_event": "picked",
+  "fields": []
+}

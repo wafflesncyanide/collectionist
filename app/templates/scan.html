@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% set books = collection.lookup == "openlibrary" %}
+{% block title %}Scan a barcode{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}/lookup{{ '?wanted=1' if wanted }}">← Search instead</a></p>
+<h1>Scan a {{ "book" if books else "record" }}{{ " for the wishlist" if wanted }}</h1>
+<p class="soft">{% if books %}Use the barcode that starts with 978.{% else %}Older records often don't have a barcode. Search by catalog number for those.{% endif %} Pictures are only used to read the barcode, and aren't saved.</p>
+<section class="card" id="live" hidden><div class="viewer"><video id="camera" playsinline muted></video></div>
+  <p class="below" id="say" role="status">Hold the barcode inside the box, about a hand's width away.</p></section>
+<form class="card" id="scan" method="post" action="/collections/{{ collection.id }}/scan" enctype="multipart/form-data">
+  <h2>Take a photo of it</h2>{% if wanted %}<input type="hidden" name="wanted" value="1">{% endif %}
+  <label>Photo of the barcode <input type="file" name="photo" accept="image/*,.heic,.heif" capture="environment" required></label>
+  <button class="btn">Read this photo</button>
+</form>
+<script src="/static/scan.js" defer></script>
+{% endblock %}

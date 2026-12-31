@@ -1,0 +1,3 @@
+{# static/https.js shows this if the page was opened without HTTPS. Browsers won't keep anyone signed in that way. #}
+{% if COOKIE_SECURE() %}<div class="alert" id="https" role="alert" hidden><p><b>You won't be able to sign in from this address.</b> It starts with http://, and browsers only stay signed in to this app over https://.</p>
+<p class="below">If this site has an https:// address, use that one. If you run this site, see “HTTPS” in the README.</p></div><script src="/static/https.js" defer></script>{% endif %}

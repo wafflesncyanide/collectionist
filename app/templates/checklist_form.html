@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ "Change" if checklist else "Add" }} a checklist{% endblock %}
+{% block main %}
+<p class="back"><a href="{{ '/checklists/%d'|format(checklist.id) if checklist else '/checklists' }}">← {{ checklist.name if checklist else "Checklists" }}</a></p>
+<form class="card" method="post" action="{{ '/checklists/%d/edit'|format(checklist.id) if checklist else '/checklists' }}">
+  <h1>{{ "Change this checklist" if checklist else "Add a checklist" }}</h1>
+  <div class="form">
+    <label>Brand and set <small>Without the year, such as Upper Deck</small><input name="name" value="{{ typed.name }}" maxlength="200" required></label>
+    <label>Year <small>For a season like 1991-92, type 1991</small><input name="year" value="{{ typed.year }}" inputmode="numeric" maxlength="4"></label>
+    <label class="full">Cards <small>One on each line, with the number first. The team is optional, and RC at the end marks a rookie card.</small>
+      <textarea name="cards" rows="12" required placeholder="23 Michael Jordan, Chicago Bulls&#10;24 Rookie Player, Boston Celtics RC">{{ typed.cards }}</textarea></label>
+  </div>
+  <div class="acts"><button class="{{ 'btn' if found else 'main' }}">Check it</button></div>
+  {% if found and not error %}
+  <section class="full"><h2>{{ found|length }} {{ "card" if found|length == 1 else "cards" }} found</h2>
+    {% if left_out %}<details{% if left_out|length < 11 %} open{% endif %}><summary>{{ left_out|length }} {{ "line was" if left_out|length == 1 else "lines were" }} left out, because {{ "it doesn't" if left_out|length == 1 else "they don't" }} look like a card or {{ "repeats" if left_out|length == 1 else "repeat" }} a number</summary>
+      <ul class="plain">{% for line in left_out[:100] %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}
+    <p class="soft">If something's in the wrong column, change the text above and check it again. You can also separate the columns yourself, like this: 23 | Michael Jordan | Chicago Bulls</p>
+    {% with cards = found %}{% include "_cards_table.html" %}{% endwith %}</section>
+  <div class="acts"><button class="main" name="save" value="1">Save {{ "changes" if checklist else "checklist" }}</button></div>{% endif %}
+</form>
+{% endblock %}

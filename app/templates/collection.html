@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_cover.html" import item_cover %}
+{% block title %}{{ collection.name }}{% endblock %}
+{% set by = subtitle.id|string if subtitle else "" %}
+{% set here = "?" ~ ("shelf=%d&"|format(shelf.id) if shelf else "change=%d&"|format(change.id) if change) ~ "view=" ~ view %}
+{% set can_edit = collection.can_edit %}{% set mine = collection.access == "owner" %}
+{% block main %}
+<div class="title">
+  <div><h1>{{ collection.name }}</h1>
+    <p>{{ total }} {{ "item" if total == 1 else "items" }}{% if params.q or active %} found. <a href="{{ here }}">Show all</a>{% endif %}</p>
+    {% if not mine %}<p>Shared by {{ collection.owner_name }}. You can {{ "add and change things" if can_edit else "look, but not change anything" }}.</p>{% endif %}</div>
+  <div class="acts">
+    {% if shelf and can_edit %}<a class="btn" href="/shelves/{{ shelf.id }}">Edit shelf</a>{% endif %}
+    {% if mine %}<a class="btn" href="/collections/{{ collection.id }}/settings">Settings</a>{% endif %}
+    {% if collection.holds and mine %}<a class="btn" href="/inked">Inked now</a>{% endif %}
+    <a class="btn" href="/collections/{{ collection.id }}/wishlist">Wishlist</a>
+    {% if collection.lookup == "discogs" %}{% if mine and user.role != "child" %}<a class="btn" href="/collections/{{ collection.id }}/wants">Discogs want list</a>
+    {% elif collection.wants_name %}<a class="btn" href="https://www.discogs.com/wantlist?user={{ collection.wants_name|urlencode }}" rel="noopener" target="_blank">{{ collection.owner_name }}'s want list on Discogs</a>{% endif %}{% endif %}
+    {% if for_cards %}<a class="btn" href="/collections/{{ collection.id }}/sets">Sets</a>{% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/stack">Add a stack</a>{% endif %}{% endif %}
+    {% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/{{ 'lookup' if collection.lookup else 'items/new' }}">Add item</a>{% endif %}
+    <button class="pick" id="pick" data-collection="{{ collection.id }}"{% if not total %} disabled{% endif %}>Pick for me</button>
+  </div>
+</div>
+
+<nav class="shelves" aria-label="Shelves">
+  <a href="/collections/{{ collection.id }}"{% if not shelf %} aria-current="page"{% endif %}>All {{ collection.name|lower }}</a>
+  {% for s in shelves %}<a href="/collections/{{ collection.id }}?shelf={{ s.id }}"{% if shelf and s.id == shelf.id %} aria-current="page"{% endif %}>{{ s.name }}{% if s.kind == "smart" %} <small>smart</small>{% endif %}</a>{% endfor %}
+  {% if can_edit %}<a href="/collections/{{ collection.id }}/shelves">+ Shelf</a>{% endif %}
+</nav>
+{% if broken %}<p class="alert" role="alert">This shelf's filter used a field that has been deleted.{% if can_edit %} <a href="/shelves/{{ shelf.id }}">Edit the shelf</a> to fix it.{% endif %}</p>{% endif %}
+<form id="tools">
+  {% if shelf %}<input type="hidden" name="shelf" value="{{ shelf.id }}">{% endif %}{% if change %}<input type="hidden" name="change" value="{{ change.id }}">{% endif %}
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="hidden" name="dir" value="{{ 'down' if down else 'up' }}">
+  <div class="tools">
+    <input type="search" name="q" value="{{ params.q }}" aria-label="Search" placeholder="Search">
+    <button class="btn" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">Filter{% if active %} ({{ active }}){% endif %}</button>
+    <div class="sort">
+      <select name="sort" aria-label="Sort by">{% if shelf and shelf.kind == "manual" %}<option value="shelf"{% if sort == "shelf" %} selected{% endif %}>Shelf order</option>{% endif %}{% for c in columns %}<option value="{{ c.key }}"{% if c.key == sort %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+      <a class="btn" href="{{ link(dir='up' if down else 'down', sort=sort, page=None) }}" aria-label="{{ 'Descending. Switch to ascending' if down else 'Ascending. Switch to descending' }}">{{ "↓" if down else "↑" }}</a>
+    </div>
+    <div class="looks" role="group" aria-label="Look">
+      {% for v, label in [(collection.look, VIEWS[collection.look])] * (collection.look in VIEWS) + [("covers", "Covers"), ("list", "List")] %}<a href="{{ link(view=v, page=None) }}"{% if v == view %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="filters" id="filters" hidden>
+    {% macro chip(name, value, label) %}<label><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if value|string in params.getlist(name) %} checked{% endif %}><span>{{ label }}</span></label>{% endmacro %}
+    {% for c in columns %}
+      {% if c.type == "dropdown" %}
+      <fieldset><legend>{{ c.label }}</legend><div class="chips">{% for o in c.options %}{{ chip(c.key, o, o) }}{% endfor %}{{ chip(c.key, BLANK, "Blank") }}</div></fieldset>
+      {% elif c.type == "rating" %}
+      <fieldset><legend>{{ c.label }}</legend><div class="chips">{% for n in [5, 4, 3, 2, 1] %}{{ chip(c.key, n, n) }}{% endfor %}{{ chip(c.key, BLANK, "Not rated") }}</div></fieldset>
+      {% elif c.type == "checkbox" %}
+      <label class="field">{{ c.label }}<select name="{{ c.key }}"><option value="">Any</option><option value="yes"{% if params[c.key] == "yes" %} selected{% endif %}>Yes</option><option value="no"{% if params[c.key] == "no" %} selected{% endif %}>No</option></select></label>
+      {% elif c.type in ("text", "link") %}
+      <label class="field">{{ c.label }} contains<input name="{{ c.key }}" value="{{ params[c.key] }}"></label>
+      {% elif c.type in ("number", "date") %}
+      <fieldset class="range"><legend>{{ c.label }}</legend>
+        <input type="{{ c.type }}" step="any" name="{{ c.key }}_min" value="{{ params[c.key ~ '_min'] }}" aria-label="{{ c.label }} from"> to
+        <input type="{{ c.type }}" step="any" name="{{ c.key }}_max" value="{{ params[c.key ~ '_max'] }}" aria-label="{{ c.label }} to"></fieldset>
+      {% endif %}
+    {% endfor %}
+    {% if tags %}<fieldset><legend>Tags</legend><div class="chips">{% for t in tags %}{{ chip("tag", t.id, t.name) }}{% endfor %}</div></fieldset>{% endif %}
+    <div class="acts"><button class="main">Show results</button><a class="btn" href="{{ here }}">Clear</a></div>
+  </div>
+</form>
+
+{% if can_edit and (can_save or change) %}<form class="saveas" method="post" action="{{ '/shelves/%d'|format(change.id) if change else '/collections/%d/shelves'|format(collection.id) }}">
+  <input type="hidden" name="query" value="{{ request.url.query }}">
+  {% if change %}<p>You're changing what {{ change.name }} shows. Search, filter or sort, then save.</p>{% endif %}
+  <label>{{ "Shelf name" if change else "Save this as a shelf that fills itself" }} <input name="name" value="{{ change.name if change }}" maxlength="60" placeholder="Such as Unread sci-fi" required></label>
+  <button class="btn"{% if not can_save %} disabled{% endif %}>{{ "Save filter" if change else "Save as a shelf" }}</button></form>{% endif %}
+<div id="stage">
+{% if not items %}
+  <div class="empty">
+  {% if params.q or active %}<p>Nothing matches this search and filter.</p><a class="btn" href="{{ here }}">Show everything</a>
+  {% elif shelf %}<p>This shelf is empty right now.</p>{% if shelf.kind == "manual" and can_edit %}<a class="btn" href="/shelves/{{ shelf.id }}">Choose what goes on it</a>{% endif %}
+  {% else %}<p>Nothing here yet.</p>{% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/{{ 'lookup' if collection.lookup else 'items/new' }}">Add the first item</a>{% endif %}{% if mine %}<a href="/collections/{{ collection.id }}/csv">Import a CSV file</a>{% endif %}{% endif %}
+  </div>
+{% elif view == "list" %}
+  {% set shown = columns[1:5] %}
+  <table><thead><tr><td></td>{% for c in columns[:5] %}<th scope="col"{% if loop.index0 %} class="wide"{% endif %}{% if c.key == sort %} aria-sort="{{ 'descending' if down else 'ascending' }}"{% endif %}>
+    <a href="{{ link(sort=c.key, dir=('up' if down else 'down') if c.key == sort else None, page=None) }}">{{ c.label }}{% if c.key == sort %} {{ "↓" if down else "↑" }}{% endif %}</a></th>{% endfor %}</tr></thead>
+  <tbody>{% for i in items %}<tr>
+    <td>{{ item_cover(i, collection, subtitle, color) }}</td>
+    <td><a class="name" href="/items/{{ i.id }}">{{ i.title }}{% if by and i.custom[by] %}<span class="under">{{ i.custom[by] }}</span>{% endif %}</a></td>
+    {% for c in shown %}<td class="wide">
+      {%- if c.key == "acquired" %}{{ i.acquired|nice_date }}{% elif c.key == "price" %}{% if i.price_cents is not none %}{{ "%.2f"|format(i.price_cents / 100) }}{% endif %}
+      {%- elif c.key == "quantity" %}{{ i.quantity }}{% elif c.key == "added" %}{{ i.created_at|nice_date }}{% else %}{{ show(c, i.custom.get(c.id|string)) }}{% endif -%}
+    </td>{% endfor %}</tr>{% endfor %}</tbody></table>
+{% elif view == "tray" %}
+  {{ PEN_PARTS }}<ul class="tray" role="list" data-arrows>
+  {% for i in items %}{% set ink = inked.get(i.id) %}<li><a class="slot" href="/items/{{ i.id }}">{{ pen(i.title, i.custom.get(color.id|string) if color else None, ink.color if ink else None) }}<span class="under-pen">
+    <span><b>{{ i.title }}</b> {{ i.custom.get(by, "") }}</span>{% if ink %}<span class="ink">{% if ink.color %}<i style="background:{{ ink.color }}"></i>{% endif %}{{ ink.ink }}</span>{% elif collection.holds == "pens" %}<span class="ink">Empty</span>{% endif %}</span></a></li>
+  {% endfor %}</ul>
+{% elif view == "binder" %}
+  <div class="binder" data-arrows>
+  {% for n in range(2) %}{% set cards = items[n * POCKETS:(n + 1) * POCKETS] %}
+  <ul class="page{% if not cards %} unused{% endif %}" role="list"{% if cards %} aria-label="Page {{ page * 2 - 1 + n }}"{% else %} aria-hidden="true"{% endif %}>
+    {% for i in cards %}<li><a class="pocket" href="/items/{{ i.id }}"><span class="sleeve">{{ item_cover(i, collection, subtitle, color, "card") }}</span><b>{{ i.title }}</b><span>{{ i.custom.get(by, "") }}</span></a></li>
+    {% endfor %}{% for _ in range(POCKETS - cards|length) %}<li class="pocket" aria-hidden="true"><span class="sleeve"><span class="art"></span></span></li>{% endfor %}
+  </ul>{% endfor %}
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div></div>
+{% elif view == "bottles" %}
+  {{ BOTTLE_PARTS }}<ul class="grid planks bottles" role="list" data-arrows>
+  {% for i in items %}{% set maker = i.custom.get(by, "") %}{% set left = i.custom.get(amount.id|string) if amount else none %}<li><a class="item" href="/items/{{ i.id }}">{{ bottle(maker, i.custom.get(color.id|string) if color else None, left, "Sample" in i.custom.values()) }}<span class="cap"><b>{{ i.title }}</b><span>{{ maker }}{% if left is not none and left <= 0 %}{{ ", used up" if maker else "Used up" }}{% endif %}</span></span></a></li>
+  {% endfor %}</ul>
+{% elif view == "crate" %}
+  {# --d is how far back each one stands: 0 is at the front. shelf.js changes it as you flip. #}
+  {% set first = items[0] %}
+  <div class="crate {{ collection.cover_shape }}" id="crate">
+    <ul class="sleeves" role="list">
+    {% for i in items %}{% set maker = i.custom.get(by, "") %}<li style="--d:{{ loop.index0 }}"{% if loop.index0 > 7 %} hidden{% endif %}{% if loop.index0 %} aria-hidden="true"{% endif %}><a href="/items/{{ i.id }}" aria-label="{{ i.title }}{% if maker %}, {{ maker }}{% endif %}" data-title="{{ i.title }}" data-by="{{ maker }}" draggable="false"{% if loop.index0 %} tabindex="-1"{% endif %}>{{ item_cover(i, collection, subtitle, color) }}</a></li>
+    {% endfor %}</ul>
+    <div class="front"><p role="status"><b>{{ first.title }}</b><span>{{ first.custom.get(by, "") }}</span></p></div>
+  </div>
+  <div class="flip"{% if items|length == 1 %} hidden{% endif %}><button class="btn" id="flipBack" aria-label="Flip back">←</button>
+    <input type="range" id="flipTo" min="0" max="{{ items|length - 1 }}" value="0" aria-label="Flip through the crate"><button class="btn" id="flipOn" aria-label="Flip to the next one">→</button>
+    <span id="flipAt">1 of {{ items|length }}</span></div>
+{% else %}
+  <ul class="grid {{ collection.cover_shape }}{% if collection.look == 'shelf' %} planks{% endif %}" role="list" data-arrows>
+  {% for i in items %}<li><a class="item" href="/items/{{ i.id }}">{{ item_cover(i, collection, subtitle, color) }}<span class="cap"><b>{{ i.title }}</b><span>{{ i.custom.get(by, "") }}</span></span></a></li>{% endfor %}
+  </ul>
+{% endif %}
+{% if pages > 1 %}<nav class="pages" aria-label="Pages">
+  {% if page > 1 %}<a class="btn" href="{{ link(page=page - 1) }}">Previous</a>{% endif %}
+  <span>{% if view == "binder" %}{% set last = (total / POCKETS)|round(0, "ceil")|int %}{% set left = page * 2 - 1 %}{{ "Page %d of %d"|format(left, last) if left == last else "Pages %d and %d of %d"|format(left, left + 1, last) }}{% else %}Page {{ page }} of {{ pages }}{% endif %}</span>
+  {% if page < pages %}<a class="btn" href="{{ link(page=page + 1) }}">Next</a>{% endif %}</nav>{% endif %}
+</div>
+
+{% if not mine %}{% include "_leave.html" %}{% endif %}
+<dialog id="picker" aria-labelledby="pickerTitle">
+  <h2 id="pickerTitle" tabindex="-1"></h2>
+  <p class="soft" id="from"></p>
+  <div class="reel {{ collection.cover_shape }}" id="reel" aria-hidden="true"></div>
+  <p id="result"><b></b><span></span></p>
+  <div id="partner" hidden><div aria-hidden="true"></div><p><b></b><span></span></p></div>
+  <div class="acts"><button class="main" id="go" aria-describedby="result"{% if not can_edit %} hidden{% endif %}>Go with this</button><button class="btn" id="again">Pick again</button></div>
+  <button class="x" id="pickerClose" aria-label="Close">×</button>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="/static/shelf.js" defer></script>
+{% endblock %}

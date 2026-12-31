@@ -1,0 +1,8 @@
+{# An item's photo, or a drawn cover if it has none. The shape is the collection's own, unless one is given. #}
+{% macro item_cover(item, collection, subtitle, color, shape=None) -%}
+{%- if item.cover_id -%}
+<img class="art shape-{{ shape or collection.cover_shape }}" src="/images/{{ item.cover_id }}?size=small" alt="" loading="lazy">
+{%- else -%}
+{{ cover(item.title, item.custom.get(subtitle.id|string) if subtitle else "", shape or collection.cover_shape, item.custom.get(color.id|string) if color else None) }}
+{%- endif -%}
+{%- endmacro %}

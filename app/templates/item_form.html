@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit " ~ item.title if item else "Add to " ~ collection.name ~ (" wishlist" if wanted else "") }}{% endblock %}
+{% macro wrap(name, label, required=False) %}
+<label>{{ label }}{% if required %} <small>Required</small>{% endif %}
+{{ caller() }}
+{% if errors[name] %}<strong class="wrong" id="{{ name }}-error">{{ errors[name] }}</strong>{% endif %}</label>
+{% endmacro %}
+{% macro bad(name) %}{% if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+{% block main %}
+<form class="card" method="post" action="{{ '/items/%d' % item.id if item else '/collections/%d/items' % collection.id }}" enctype="multipart/form-data">
+  {% if wanted and not item %}<input type="hidden" name="wanted" value="1">{% endif %}
+  <h1>{{ "Edit " ~ item.title if item else "Add to " ~ collection.name ~ (" wishlist" if wanted else "") }}</h1>
+  {% if errors %}<p class="alert" role="alert">Nothing was saved yet. Check the {{ "answer" if errors|length == 1 else "answers" }} marked below.{% if not item %} You'll need to choose any photos again.{% endif %}</p>
+  {% elif request.query_params.added %}<p class="alert good" role="status">Added. Here's a blank form for the next one.</p>{% endif %}
+  {% if typed.source_id %}<input type="hidden" name="source_id" value="{{ typed.source_id }}">
+  <div class="found">{% if picture %}<img src="{{ picture }}" alt="Cover shown on {{ source.NAME }}" width="110" height="110">{% endif %}
+    <p>Filled in from {{ source.NAME }}.{% if not errors %} Check it, change anything you like, then add it.{% endif %}
+    <a href="/collections/{{ collection.id }}/lookup{{ "?wanted=1" if wanted }}">Search again</a></p></div>
+  {% set place = place or (typed.cover if errors and collection.lookup == "openlibrary") %}
+  {% if place %}<label class="check"><input type="checkbox" name="cover" value="{{ place }}"{% if errors or not other_edition %} checked{% endif %}> {{ "Save this cover. It's from another edition, so check it matches yours" if other_edition else "Save the cover from " ~ source.NAME }}</label>{% endif %}
+  {% if find_cover %}<div class="found" id="cover" data-from="/collections/{{ collection.id }}/cover?release={{ typed.source_id }}" role="status">Looking for a cover to save…</div>{% endif %}{% endif %}
+  <div class="form">
+  {% call wrap("title", collection.title_label, True) %}<input name="title" value="{{ typed.title }}" maxlength="300" required{{ bad("title") }}{% if not item %} autofocus{% endif %}>{% endcall %}
+  {% for f in fields %}{% set name = "f%d" % f.id %}{% set value = typed[name]|default("", true) %}
+    {% if f.type == "checkbox" %}<label class="check"><input type="checkbox" name="{{ name }}" value="1"{% if value %} checked{% endif %}> {{ f.label }}</label>
+    {% elif f.type == "color" %}
+    <div class="color">{% call wrap(name, f.label, f.required) %}<input name="{{ name }}" value="{{ value }}" placeholder="#1f4e79"{{ bad(name) }}>{% endcall %}
+      <input type="color" aria-label="Choose {{ f.label|lower }}" value="{{ value or '#808080' }}" data-for="{{ name }}"></div>
+    {% else %}{% call wrap(name, f.label, f.required) %}
+      {% if f.type == "dropdown" %}<select name="{{ name }}"{% if f.required %} required{% endif %}{{ bad(name) }}><option value=""></option>
+        {% for o in f.options %}<option{% if o == value %} selected{% endif %}>{{ o }}</option>{% endfor %}
+        {% if value and value not in f.options %}<option selected>{{ value }}</option>{% endif %}</select>
+      {% elif f.type == "rating" %}<select name="{{ name }}"{% if f.required %} required{% endif %}{{ bad(name) }}><option value="">Not rated</option>
+        {% for n in ["5", "4", "3", "2", "1"] %}<option value="{{ n }}"{% if n == value %} selected{% endif %}>{{ n }} of 5</option>{% endfor %}</select>
+      {% else %}<input type="{{ {'date': 'date', 'link': 'url'}.get(f.type, 'text') }}"{% if f.type == "number" %} inputmode="decimal"{% endif %} name="{{ name }}" value="{{ value }}"{% if f.required %} required{% endif %}{{ bad(name) }}>{% endif %}
+    {% endcall %}{% endif %}
+  {% endfor %}
+  {% if not wanted %}{% call wrap("acquired", "Date acquired") %}<input type="date" name="acquired" value="{{ typed.acquired }}"{{ bad("acquired") }}>{% endcall %}{% endif %}
+  {% call wrap("price", "Price") %}<input name="price" inputmode="decimal" value="{{ typed.price }}"{{ bad("price") }}>{% endcall %}
+  {% call wrap("quantity", "Quantity") %}<input name="quantity" inputmode="numeric" value="{{ typed.quantity|default(1, true) if typed.quantity != 0 else 0 }}"{{ bad("quantity") }}>{% endcall %}
+  <label>Tags <small>Separate with commas</small><input name="tags" value="{{ typed.tags }}"></label>
+  {% if not item %}
+  <label>Photos <input type="file" name="photos" accept="image/*,.heic,.heif" multiple></label>
+  <label>The photos show the <select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}">{{ v|lower }}</option>{% endfor %}</select></label>
+  {% endif %}
+  <label class="full">Notes <textarea name="notes" rows="4">{{ typed.notes }}</textarea></label>
+  </div>
+  <div class="acts"><button class="main">{{ "Save changes" if item else "Add to wishlist" if wanted else "Add item" }}</button>
+    {% if not item %}<button class="btn" name="another" value="1">Add and start another</button>
+    {% if not wanted %}<button class="btn" name="wanted" value="1" formnovalidate>Add to wishlist instead</button>{% endif %}{% endif %}
+    <a class="btn" href="{{ '/items/%d' % item.id if item else '/collections/%d' % collection.id ~ ('/wishlist' if wanted else '') }}">Cancel</a></div>
+</form>
+{% if typed.source_id %}{% include "_discogs_note.html" %}{% endif %}
+<script src="/static/form.js" defer></script>
+{% endblock %}

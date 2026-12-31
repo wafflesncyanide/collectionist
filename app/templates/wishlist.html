@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_cover.html" import item_cover %}
+{% from "_gift.html" import gift %}
+{% block title %}{{ collection.name }} wishlist{% endblock %}
+{% set mine = collection.access == "owner" %}
+{% set add = "/collections/%d/%s?wanted=1"|format(collection.id, "lookup" if collection.lookup else "items/new") %}
+{% block main %}
+{% if collection.access != "wishlist" %}<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>{% endif %}
+<div class="title">
+  <div><h1>{{ collection.name }} wishlist</h1>
+    <p>{{ items|length }} {{ "item" if items|length == 1 else "items" }}{% if not mine %}. Shared by {{ collection.owner_name }}{% endif %}</p></div>
+  <div class="acts">
+    {% if not mine and collection.lookup == "discogs" and collection.wants_name %}<a class="btn" href="https://www.discogs.com/wantlist?user={{ collection.wants_name|urlencode }}" rel="noopener" target="_blank">{{ collection.owner_name }}'s want list on Discogs</a>{% endif %}
+    {% if collection.can_edit %}<a class="main" href="{{ add }}">Add to wishlist</a>{% endif %}</div>
+</div>
+<p class="soft">{% if mine %}Anyone you share this with can secretly mark what they're getting you, so nobody buys it twice. You won't see those marks here or anywhere else.
+  {%- else %}Mark what you're getting, so nobody else buys it too. {{ collection.owner_name }} can't see these marks.{% endif %}</p>
+{% if items %}<ul class="wishes">
+{% for i in items %}<li class="card" id="item-{{ i.id }}">{{ item_cover(i, collection, subtitle, color) }}
+  <div><h2><a href="/items/{{ i.id }}">{{ i.title }}</a></h2>{% if subtitle and i.custom.get(subtitle.id|string) %}<p>{{ i.custom[subtitle.id|string] }}</p>{% endif %}
+    {% if i.notes %}<p class="soft">{{ i.notes|truncate(140) }}</p>{% endif %}
+    <div class="acts">{% if mine %}<form method="post" action="/items/{{ i.id }}/got"><button class="btn" aria-label="Got {{ i.title }}">Got it</button></form>{% else %}{{ gift(i, gifts) }}{% endif %}</div></div></li>
+{% endfor %}</ul>
+{% else %}<div class="empty"><p>Nothing on the wishlist yet.</p></div>{% endif %}
+{% if collection.access == "wishlist" %}{% include "_leave.html" %}{% endif %}
+{% endblock %}

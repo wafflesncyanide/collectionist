@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_checklist_name.html" import set_name %}
+{% block title %}{{ set_name(checklist) }}{% endblock %}
+{% set have = cards|selectattr("key", "in", owned)|list %}{% set missing = cards|rejectattr("key", "in", owned)|list %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}/sets">← Sets</a></p>
+<div class="title"><div><h1>{{ set_name(checklist) }}</h1><p>{{ have|length }} of {{ cards|length }} cards{% if not missing %}. The set is complete!{% endif %}</p></div>
+  <div class="acts">{% if collection.can_edit %}<a class="main" href="/collections/{{ collection.id }}/stack?checklist={{ checklist.id }}">Add a stack</a>{% endif %}<a class="btn" href="/checklists/{{ checklist.id }}">See the checklist</a></div></div>
+{% if missing %}<section class="card"><h2>Missing</h2><ul class="rows">{% for c in missing %}<li class="spread" id="card-{{ c.position }}"><p><b>{{ c.number }}</b> {{ c.player }} <span class="soft">{{ c.rarity or c.team }}{% if c.rookie %}{{ ", " if c.team }}rookie{% endif %}</span></p>
+  {% if c.key in wanted %}<a class="soft" href="/items/{{ wanted[c.key] }}">On the wishlist</a>{% elif collection.can_edit %}<form method="post" action="/collections/{{ collection.id }}/sets/{{ checklist.id }}/want"><input type="hidden" name="number" value="{{ c.number }}"><button class="btn" aria-label="Add {{ c.player }} to the wishlist">Wishlist</button></form>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+{% if have %}<details class="card"><summary><b>{{ have|length }} in the collection</b></summary><ul class="rows">{% for c in have %}<li><p><a href="/items/{{ owned[c.key] }}"><b>{{ c.number }}</b> {{ c.player }}</a> <span class="soft">{{ c.rarity or c.team }}</span></p></li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

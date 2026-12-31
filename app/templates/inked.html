@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_inking.html" import days, dot %}
+{% block title %}Inked now{% endblock %}
+{% block main %}
+<h1>Inked now</h1>
+{% set free = pens|selectattr("free")|list|length %}
+<p class="soft">{{ links|length }} inked{% if pens %}, {{ free }} empty{% endif %}</p>
+{% if cleaned %}<div class="alert good spread" role="status">Marked as cleaned.<form method="post" action="/links/{{ cleaned.id }}/reopen"><input type="hidden" name="from" value="list"><button class="btn">Undo</button></form></div>{% endif %}
+{% if links %}<section class="card"><ul class="rows">
+{% for l in links %}<li class="spread"><div><b><a href="/items/{{ l.item_id }}">{{ l.pen }}</a></b>{% if l.pen_brand %} <span class="soft">{{ l.pen_brand }}</span>{% endif %}<br>
+  {{ dot(l.color) }}{% if l.see_ink %}<a href="/items/{{ l.other_id }}">{{ l.ink }}</a>{% else %}{{ l.ink }}{% endif %}{% if l.ink_brand %} <span class="soft">{{ l.ink_brand }}</span>{% endif %}<br>
+  <span class="soft">Since {{ l.started|nice_date }}, {{ days(l.days) }}</span></div>
+  <form method="post" action="/links/{{ l.id }}/clean"><input type="hidden" name="from" value="list"><button class="btn" aria-label="Mark {{ l.pen }} as cleaned today">Cleaned</button></form></li>{% endfor %}
+</ul></section>
+{% else %}<div class="empty"><p>No pens are inked.{% if pens %} Open a pen to ink it, or use Pick for me on your pens.{% endif %}</p>
+  {% if pens %}<a class="btn" href="/collections/{{ pens[0].collection_id }}">Go to {{ pens[0].collection }}</a>{% endif %}</div>{% endif %}
+{% endblock %}

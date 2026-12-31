@@ -1,0 +1,17 @@
+{
+  "name": "Books",
+  "title_label": "Title",
+  "cover_shape": "portrait",
+  "look": "shelf",
+  "pick_event": "started",
+  "lookup": "openlibrary",
+  "fields": [
+    {"label": "Author", "type": "text", "role": "subtitle", "lookup": "author"},
+    {"label": "Series", "type": "text", "lookup": "series"},
+    {"label": "Genre", "type": "text", "lookup": "genre"},
+    {"label": "Format", "type": "dropdown", "options": ["Hardcover", "Paperback", "Mass market", "E-book", "Audiobook"], "lookup": "format"},
+    {"label": "Read status", "type": "dropdown", "options": ["Unread", "Reading", "Finished", "Gave up"], "role": "status", "pick_value": "Reading"},
+    {"label": "Rating", "type": "rating"},
+    {"label": "ISBN", "type": "text", "lookup": "isbn"}
+  ]
+}

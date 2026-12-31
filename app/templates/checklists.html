@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_checklist_name.html" import set_name %}
+{% block title %}Checklists{% endblock %}
+{% macro lines(lists, whose=True) %}<ul class="rows">{% for c in lists %}<li><p><a href="/checklists/{{ c.id }}"><b>{{ set_name(c) }}</b></a>
+  <span class="soft">{{ c.size }} {{ "card" if c.size == 1 else "cards" }}{% if c.game %}, {{ GAMES[c.game].name }}{% elif c.state == "everyone" %}, for everyone{% elif c.state == "suggested" %}, waiting for an admin{% endif %}{% if whose and (c.known or c.state == "suggested") %}, from {{ c.owner_name }}{% endif %}</span></p></li>{% endfor %}</ul>{% endmacro %}
+{% block main %}
+{% set library = loaded.values()|sum(attribute="lists") %}
+<div class="title"><div><h1>Checklists</h1><p>The cards in a set. Paste one in, and card numbers fill in the player and team.</p></div>
+  <div class="acts"><a class="main" href="/checklists/new">Add a checklist</a></div></div>
+{% if library or q %}<section class="card" id="library"><h2>Find a set</h2><form class="inline" method="get" role="search"><label>Name, year or set code <input type="search" name="q" value="{{ q }}" maxlength="200"></label><button class="main">Search</button></form>
+  {% if q %}{% if found %}{{ lines(found) }}{% if found|length == 50 %}<p class="soft">Showing the first 50. Add another word to narrow it down.</p>{% endif %}{% else %}<p class="below">Nothing found for “{{ q }}”.</p>{% endif %}{% else %}<p class="soft below">{{ "{:,}".format(library) }} checklists in the library{% if user.role == "admin" %}. <a href="/library">Manage the library</a>{% endif %}</p>{% endif %}</section>
+{% elif user.role == "admin" %}<section class="card"><h2>Load a whole game</h2><p>Get every Magic, Pokémon or Cyberpunk set, and recent basketball, without pasting anything.</p><p class="below"><a class="btn" href="/library">Open the library</a></p></section>{% endif %}
+{% if to_approve %}<section class="card"><h2>Waiting for you to check</h2><p class="soft">Open one to read it, then choose whether everyone can use it.</p>{{ lines(to_approve) }}</section>{% endif %}
+<section class="card"><h2>Yours</h2>{% if mine %}{{ lines(mine, False) }}{% else %}<p class="soft">You haven't added any yet.</p>{% endif %}</section>
+{% if others %}<section class="card"><h2>From your people and for everyone</h2>{{ lines(others) }}</section>{% endif %}
+{% endblock %}

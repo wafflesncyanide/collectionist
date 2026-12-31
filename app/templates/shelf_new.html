@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New shelf{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>
+<h1>New shelf</h1>
+<form class="card" method="post" action="/collections/{{ collection.id }}/shelves">
+  <h2>One you fill yourself</h2>
+  <p class="soft">You choose what goes on it, and the order.</p>
+  <label>Name <input name="name" maxlength="60" placeholder="Such as Lend to a friend" required></label>
+  <button class="main">Make shelf</button>
+</form>
+<section class="card">
+  <h2>One that fills itself</h2>
+  <p>Search or filter <a href="/collections/{{ collection.id }}">{{ collection.name }}</a>, then choose Save as a shelf. Anything that matches appears on it, including things you add later.</p>
+</section>
+{% endblock %}

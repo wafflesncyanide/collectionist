@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Want list{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>
+<h1>Want list</h1>
+{% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+{% if not linked %}
+<p>To see your Discogs want list here, save your own Discogs token in <a href="/account">your account</a>.</p>
+{% elif wants %}
+<p class="soft">{{ wants.total }} {{ "record" if wants.total == 1 else "records" }} on {{ linked }}'s list. Choose one you've bought to add it to {{ collection.name }}. To change the list itself, use Discogs. Changes there can take five minutes to show here.</p>
+{% if not wants.records %}<p>{{ "Nothing on this page." if wants.total else "Your want list is empty." }}</p>{% endif %}
+<ul class="matches">
+{% for r in wants.records %}<li><a href="/collections/{{ collection.id }}/items/new?release={{ r.id }}">
+  {% if r.picture %}<img src="{{ r.picture }}" alt="" loading="lazy" width="90" height="90">{% else %}<span class="blank"></span>{% endif %}
+  <span><b>{{ r.title }}</b>
+    <span>{{ [r.artist, r.year, r.label, r.catno]|select|join(", ") }}</span>
+    <span>{{ r.format }}</span>
+    {% if r.id|string in owned %}<strong>{{ owned[r.id|string] }}</strong>{% endif %}</span></a></li>{% endfor %}
+</ul>
+{% if wants.pages > 1 %}<nav class="pages" aria-label="Pages">
+  {% if page > 1 %}<a class="btn" href="{{ link(page=page - 1) }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ wants.pages }}</span>
+  {% if page < wants.pages %}<a class="btn" href="{{ link(page=page + 1) }}">Next</a>{% endif %}</nav>{% endif %}
+{% endif %}
+{% if linked %}{% set discogs_page = "wantlist?user=" ~ linked|urlencode %}{% include "_discogs_note.html" %}{% endif %}
+{% endblock %}

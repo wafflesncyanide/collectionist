@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Your account{% endblock %}
+{% block main %}
+<form class="card narrow" method="post" action="/account">
+  <h1>Change your password</h1>
+  <p class="soft">You're signed in as {{ user.username }}. Changing your password signs you out on other devices.</p>
+  <input type="hidden" name="username" value="{{ user.username }}" autocomplete="username">
+  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+  <label>New password <small>At least 10 characters</small><input type="password" name="new" autocomplete="new-password" minlength="10" required></label>
+  <label>New password again <input type="password" name="again" autocomplete="new-password" minlength="10" required></label>
+  <button class="main">Change password</button>
+</form>
+{% if tokens_on and user.role != 'child' %}
+<section class="card narrow" id="discogs">
+  <h2>Your Discogs want list</h2>
+  {% if linked %}
+  <p>Connected to <b>{{ linked }}</b>. Open Discogs want list from a records collection to see it.</p>
+  <form method="post" action="/account/discogs/remove"><button class="btn">Remove token</button></form>
+  {% endif %}
+  <form method="post" action="/account/discogs">
+    <p class="soft">On Discogs, open Settings, then Developers, and choose Generate new token. This app only reads your want list with it. The token is encrypted here and never shown again, but treat it like a password: it also lets its holder change things on your Discogs account.</p>
+    <label>{{ "New personal access token" if linked else "Personal access token" }} <input type="password" name="token" autocomplete="off" required></label>
+    <button class="main">{{ "Replace token" if linked else "Save token" }}</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

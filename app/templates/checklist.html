@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_checklist_name.html" import set_name %}
+{% block title %}{{ set_name(checklist) }}{% endblock %}
+{% set mine = checklist.owner_id == user.id %}{% set admin = user.role == "admin" %}
+{% block main %}
+<p class="back"><a href="/checklists">← Checklists</a></p>
+<div class="title"><div><h1>{{ set_name(checklist) }}</h1>
+  <p>{{ checklist.size }} {{ "card" if checklist.size == 1 else "cards" }}. {% if source %}{{ source.name }}, from <a href="{{ source.site }}" rel="noopener" target="_blank">{{ source.source }}</a> (<a href="{{ source.license_link }}" rel="noopener" target="_blank">{{ source.license }}</a>), rearranged to fit here.{% elif checklist.state == "everyone" %}Everyone here can use this checklist.{% elif mine %}You and your people can use this checklist.{% else %}Added by {{ checklist.owner_name }}.{% endif %}</p></div>
+  <div class="acts">{% for c in card_collections %}<a class="{{ 'main' if loop.first else 'btn' }}" href="/collections/{{ c.id }}/stack?checklist={{ checklist.id }}">Add a stack to {{ c.name }}</a>{% endfor %}</div></div>
+{% if admin and (checklist.state == "suggested" or (mine and checklist.state == "private")) %}<section class="card"><h2>{{ "Let everyone use this?" if mine else checklist.owner_name ~ " suggested this for everyone" }}</h2>
+  <p>Read through it first. Everyone with an account will see it, including children. After that, only admins can change it.</p>
+  {% if same %}<p class="alert">There's already a checklist for everyone with this name: <a href="/checklists/{{ same[0].id }}">{{ set_name(same[0]) }}</a>.</p>{% endif %}
+  <div class="acts below"><form method="post" action="/checklists/{{ checklist.id }}/approve"><input type="hidden" name="revision" value="{{ checklist.revision }}"><button class="main">Let everyone use it</button></form>
+  {% if checklist.state == "suggested" %}<form method="post" action="/checklists/{{ checklist.id }}/decline"><button class="btn">Not this one</button></form>{% endif %}</div></section>
+{% elif mine and checklist.state == "private" %}<section class="card"><h2>Useful to other people?</h2><p>You can suggest this checklist for everyone here. An admin reads it first. If they approve it, only admins can change it after that.</p>
+  <form class="below" method="post" action="/checklists/{{ checklist.id }}/suggest"><button class="btn" name="suggest" value="1">Suggest it for everyone</button></form></section>
+{% elif mine and checklist.state == "suggested" %}<section class="card"><p>Waiting for an admin to check it. You and your people can use it in the meantime.</p>
+  <form class="below" method="post" action="/checklists/{{ checklist.id }}/suggest"><button class="btn" name="suggest" value="0">Take back the suggestion</button></form></section>{% endif %}
+<section class="card">{% include "_cards_table.html" %}</section>
+{% if can_change %}<div class="acts"><a class="btn" href="/checklists/{{ checklist.id }}/edit">Change this checklist</a>
+  {% if checklist.state == "everyone" %}<form method="post" action="/checklists/{{ checklist.id }}/decline"><button class="btn">Stop everyone using it</button></form>{% endif %}</div>
+<details class="confirm"><summary>Delete this checklist</summary><form method="post" action="/checklists/{{ checklist.id }}/delete">
+  <p>Nobody's cards change. The set won't show missing cards any more, and card numbers won't fill in the player.</p><button class="danger">Delete checklist</button></form></details>{% endif %}
+{% endblock %}

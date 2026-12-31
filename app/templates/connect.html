@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Connect{% endblock %}
+{% block main %}
+<div class="empty">
+{% if own %}<h1>This is your own link</h1><p>Send it to the person you want to connect with. They'll need to be signed in to their own account.</p><a class="btn" href="/people">Your people</a>
+{% elif already %}<h1>You're already connected</h1><p>{{ link_from.display_name }} is on your list.</p><a class="btn" href="/people">Your people</a>
+{% else %}<h1>Connect with {{ link_from.display_name }}?</h1>
+  <p>You'll be on each other's lists, so either of you can share a collection with the other. Nothing is shared until one of you does that.</p>
+  <form class="acts" method="post"><button class="main">Connect</button><a class="btn" href="/">Not now</a></form>{% endif %}
+</div>
+{% endblock %}

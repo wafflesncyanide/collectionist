@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Checklist library{% endblock %}
+{% block main %}
+<p class="back"><a href="/checklists">← Checklists</a></p>
+<h1>Checklist library</h1>
+<p class="soft">Load every set for a game at once, for everyone here to use. These lists come straight from the sources named below, so nobody here has read them. They're text only, with no pictures.</p>
+{% for key, g in GAMES.items() %}{% set have = loaded[key] %}{% set running = job.game == key %}
+<section class="card"><h2>{{ g.name }}</h2><p>{{ g.covers }}</p>
+  <p class="soft">From <a href="{{ g.site }}" rel="noopener" target="_blank">{{ g.source }}</a>, <a href="{{ g.license_link }}" rel="noopener" target="_blank">{{ g.license }}</a></p>
+  {% if running %}<p class="below" role="status">Loading… {{ job.done }}{{ " of %d"|format(job.total) if job.total }} checklists so far. You can leave this page.</p>
+  {% else %}{% if job.failed == key %}<p class="alert" role="alert">{{ job.problem }}</p>{% endif %}
+  {% if have %}<p class="below">{{ "{:,}".format(have.lists) }} checklists, {{ "{:,}".format(have.cards) }} cards. {% if have.loaded_at %}Last checked {{ have.loaded_at|nice_date }}.{% else %}The last load didn't finish.{% endif %}</p>{% endif %}
+  <div class="acts below"><form method="post" action="/library/{{ key }}"><button class="{{ 'btn' if have else 'main' }}"{% if job.game %} disabled{% endif %}>{{ "Check for new sets" if have else "Load" }}</button></form>
+  {% if have %}<details class="confirm"><summary>Remove</summary><form method="post" action="/library/{{ key }}/remove"><p>Nobody's cards change. Sets from this game won't show missing cards any more, and you can load it again.</p><button class="danger">Remove {{ g.name }}</button></form></details>{% endif %}</div>{% endif %}
+</section>{% endfor %}
+{% if job.game %}<script src="/static/library.js" defer></script>{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Make your account{% endblock %}
+{% block main %}
+{% include "_https.html" %}
+<form class="card narrow" method="post">
+  <h1>Make your account</h1>
+  <p>{{ adult.display_name }} invited you to keep track of your collections here.</p>
+  {% if signed_in %}<p class="alert" role="status">You're signed in as {{ signed_in.display_name }}, and you'll stay signed in. This makes a new account for a child.</p>{% endif %}
+  <label>Name <small>What your family will see. A nickname is fine.</small><input name="display_name" value="{{ typed.display_name }}" maxlength="80" autocomplete="off" required></label>
+  <label>Username <small>For signing in. Don't use your full name.</small><input name="username" value="{{ typed.username }}" autocapitalize="none" autocomplete="{{ 'off' if signed_in else 'username' }}" required></label>
+  <label>Password <small>At least 10 characters. A few words together are easy to remember.</small><input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+  <label>Password again <input type="password" name="again" autocomplete="new-password" minlength="10" required></label>
+  <p class="soft">{{ adult.display_name }} can give you a new password, or turn your account off. Your collections stay private unless you share them, and you can only share with family.</p>
+  <button class="main">Make my account</button>
+</form>
+{% endblock %}

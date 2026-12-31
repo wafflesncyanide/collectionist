@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-room="{{ collection.cover_shape if collection else 'portrait' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Home{% endblock %} · Collectionist</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap">
+  <a class="brand" href="/">Collectionist</a>
+  {% if user %}
+  <nav class="rooms" aria-label="Collections">
+    {% macro room(c) %}<a href="/collections/{{ c.id }}{{ '/wishlist' if c.access == 'wishlist' }}"{% if collection and c.id == collection.id %} aria-current="page"{% endif %}>{{ c.name }}{% if c.access != "owner" %} <small>{{ c.owner_name }}{{ "'s wishlist" if c.access == "wishlist" }}</small>{% endif %}</a>{% endmacro %}
+    {% for c in collections if c.access == "owner" %}{{ room(c) }}{% endfor %}
+    <a href="/collections/new">+ New</a>
+    {% for c in collections if c.access != "owner" %}{% if loop.first %}<span class="soft">Shared with me</span>{% endif %}{{ room(c) }}{% endfor %}
+  </nav>
+  <details class="menu">
+    <summary>{{ user.display_name }}</summary>
+    <div>
+      <button type="button" data-theme-toggle>Dark mode</button>
+      <a href="/people">Your people</a>
+      {% if lists_waiting %}<a href="/checklists">Checklists to check ({{ lists_waiting }})</a>{% endif %}
+      <a href="/account">Your account</a>
+      {% if user.role == 'admin' %}<a href="/users">Accounts</a><a href="/backups">Backups</a><a href="/settings">Settings</a>{% endif %}
+      <a href="/about">About</a>
+      <form method="post" action="/logout"><button>Sign out</button></form>
+    </div>
+  </details>
+  {% endif %}
+</div></header>
+<main class="wrap" id="main">
+{% if backup_problem %}<p class="alert" role="alert">{{ backup_problem }} <a href="/backups">See backups</a></p>{% endif %}
+{% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p class="alert good" role="status">{{ saved if saved is string else "Saved." }}</p>{% endif %}
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

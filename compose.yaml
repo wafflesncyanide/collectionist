@@ -1,0 +1,16 @@
+services:
+  collections:
+    image: ghcr.io/wafflesncyanide/collectionist:1
+    container_name: collections
+    restart: unless-stopped
+    ports:
+      - "6450:8000"
+    environment:
+      TZ: ${TZ:-UTC}   # your time zone, such as America/New_York. Backups run at 1:00 there
+      # 0 allows plain http:// on a home network. See HTTPS in the README first.
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
+    volumes:
+      - collections_data:/data   # keep on the host's own disk: SQLite is unreliable on network shares
+
+volumes:
+  collections_data:

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_checklist_name.html" import set_name %}
+{% block title %}{{ collection.name }} sets{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>
+<div class="title"><div><h1>Sets</h1><p>Different cards from each set. Extra copies and parallels count once.</p></div>
+  <div class="acts">{% if collection.can_edit %}<a class="main" href="/collections/{{ collection.id }}/stack">Add a stack</a>{% endif %}<a class="btn" href="/checklists">Checklists</a></div></div>
+{% if sets %}<ul class="rows card">{% for s in sets %}<li class="spread set">
+  {% if s.checklist %}<div><a href="/collections/{{ collection.id }}/sets/{{ s.checklist.id }}"><b>{{ set_name(s) }}</b></a><progress max="{{ s.checklist.size }}" value="{{ s.have }}" aria-label="Cards from {{ set_name(s) }}"></progress></div>
+  <span>{{ s.have }} of {{ s.checklist.size }}</span>
+  {% else %}<div><b>{{ set_name(s) }}</b> <a class="soft" href="/checklists/new?{{ {'name': s.name, 'year': s.year or ''}|urlencode }}">Add a checklist to see what's missing</a></div><span>{{ s.have }} {{ "card" if s.have == 1 else "cards" }}</span>{% endif %}</li>{% endfor %}</ul>
+{% else %}<div class="empty"><p>No sets yet. A card's set comes from its year and its brand and set.</p></div>{% endif %}
+{% endblock %}

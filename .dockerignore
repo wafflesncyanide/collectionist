@@ -1,0 +1,12 @@
+.git
+.venv
+data
+logs
+mockup
+docs
+tests
+*.sqlite3*
+public
+release
+**/__pycache__
+.env

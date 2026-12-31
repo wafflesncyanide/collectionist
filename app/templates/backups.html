@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Backups{% endblock %}
+{% macro size(n) %}{{ "%.1f GB"|format(n / 1e9) if n >= 1e9 else "%.1f MB"|format(n / 1e6) }}{% endmacro %}
+{% macro when(at) %}{{ at.day }} {{ at.strftime("%b %Y, %H:%M") }}{% endmacro %}
+{% macro count(n, one, many) %}{{ n }} {{ one if n == 1 else many }}{% endmacro %}
+{% block main %}
+<h1>Backups</h1>
+{% if checked %}<p class="alert good" role="status">The backup from {{ when(checked.at) }} can be read from start to finish. It has {{ count(checked.people, "person", "people") }}, {{ count(checked.collections, "collection", "collections") }}, {{ count(checked["items"], "item", "items") }} and {{ count(checked.photos, "photo", "photos") }}.
+  {%- if checked.photos < checked.photos_listed %} {{ count(checked.photos_listed - checked.photos, "photo was", "photos were") }} already missing when it was made.{% endif %}</p>{% endif %}
+<section class="card">
+  <p>{% if hour is none %}Nightly backups are off. Turn them on in <a href="/settings#backups">Settings</a>.{% else %}The app backs itself up every night at {{ "%d:00"|format(hour) }}.{% endif %} Each backup has everyone's collections and photos, and is checked before it's kept. The newest {{ keep }} are kept.</p>
+  <form class="below" method="post" action="/backups"><button class="main">Back up now</button></form>
+</section>
+<section class="card"><h2>On the server</h2>
+  {% if files %}<ul class="rows">{% for f in files %}<li class="spread"><span>{{ when(f.at) }}<br><span class="soft">{{ size(f.size) }}</span></span>
+    <form method="post" action="/backups/check"><input type="hidden" name="name" value="{{ f.name }}"><button class="btn" aria-label="Check the backup from {{ when(f.at) }}">Check</button></form></li>{% endfor %}</ul>
+  {% else %}<p class="soft">No backups yet.</p>{% endif %}
+  <p class="soft below">Every backup is checked when it's made. <b>Check</b> reads one again and shows what's in it, without changing anything.</p>
+  <p class="soft below">They're in <code>/data/backups</code>, on the same disk as the app. Make sure something copies that disk to another machine. The README explains how to restore one.</p>
+</section>
+{% endblock %}

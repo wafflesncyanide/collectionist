@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ collection.name }} settings{% endblock %}
+{% set ROLE_NAMES = {"subtitle": "Shown under the title", "status": "Changed by Pick for me", "color": "Colors the drawing", "amount": "How much is left (0 is used up)"} %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>
+<h1>{{ collection.name }} settings</h1>
+<form class="card" method="post" action="/collections/{{ collection.id }}/settings">
+  <div class="form">
+  <label>Name <input name="name" value="{{ collection.name }}" maxlength="80" required></label>
+  <label>What to call the title <small>Such as Album or Player</small><input name="title_label" value="{{ collection.title_label }}" maxlength="40" required></label>
+  <label>Look <small>How this collection is laid out</small><select name="look">{% for k, v in LOOKS.items() %}<option value="{{ k }}"{% if k == collection.look %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Cover shape <select name="cover_shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}"{% if k == collection.cover_shape %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Pick for me records it as <select name="pick_event">{% for k, v in PICK_EVENTS.items() %}<option value="{{ k }}"{% if k == collection.pick_event %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Look up new items in <select name="lookup"><option value="">Nowhere, I'll type them in</option>{% for k, v in {"discogs": "Discogs, for records", "openlibrary": "Open Library, for books"}.items() %}<option value="{{ k }}"{% if k == collection.lookup %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>What it holds <small>Pens and inks can be paired up</small><select name="holds"><option value="">Anything else</option>{% for k, v in KINDS.items() %}<option value="{{ k }}"{% if k == collection.holds %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  </div><button class="main">Save</button>
+</form>
+
+<section class="card" id="sharing"><h2>Sharing</h2>
+  <p class="soft">{% if not shared_with %}Only you can see {{ collection.name }}. {% endif %}Wishlist only shows what you want, not what you own. People who can view see both, without prices. People who can edit also add, change and delete items. Only you can change these settings.</p>
+  {% if shared_with %}<ul class="rows">{% for p in shared_with %}
+    <li class="spread"><span><b>{{ p.display_name }}</b> <span class="soft">{{ p.username }}{% if not p.active %}, account turned off{% endif %}</span></span>
+      <span class="acts"><form class="acts" method="post" action="/collections/{{ collection.id }}/shares"><input type="hidden" name="person" value="{{ p.id }}">
+        <select name="permission" aria-label="What {{ p.display_name }} can do"><option value="wishlist"{% if p and p.permission == "wishlist" %} selected{% endif %}>Wishlist only</option><option value="view"{% if not p or p.permission == "view" %} selected{% endif %}>Can view</option><option value="edit"{% if p.permission == "edit" %} selected{% endif %}>Can edit</option></select>
+        <button class="btn" aria-label="Save what {{ p.display_name }} can do">Save</button></form>
+      <form method="post" action="/collections/{{ collection.id }}/shares/{{ p.id }}/remove"><button class="btn" aria-label="Stop sharing with {{ p.display_name }}">Stop sharing</button></form></span></li>{% endfor %}</ul>{% endif %}
+  {% if could_share %}<form class="inline" method="post" action="/collections/{{ collection.id }}/shares">
+    <label>Share with <select name="person" required><option value="">Choose a person</option>{% for p in could_share %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.username }})</option>{% endfor %}</select></label>
+    <label>They <select name="permission"><option value="wishlist"{% if p and p.permission == "wishlist" %} selected{% endif %}>Wishlist only</option><option value="view"{% if not p or p.permission == "view" %} selected{% endif %}>Can view</option><option value="edit">Can edit</option></select></label>
+    <button class="main">Share</button></form>
+    <p class="soft below">There's no trash can, so give edit access only to people you trust to delete things.</p>
+  {% elif user.role == "child" %}{% if not shared_with %}<p class="soft below">There's nobody you can share with yet. Ask one of your adults to add family.</p>{% endif %}
+  {% elif people_open %}{% if not shared_with %}<p class="below">Nobody else has an account yet.</p>{% endif %}
+  {% else %}<p class="soft below">To share with someone{{ " else" if shared_with }}, connect with them first in <a href="/people">Your people</a>.</p>{% endif %}
+  {% if collection.lookup == "discogs" and user.role != "child" %}<form class="inline" method="post" action="/collections/{{ collection.id }}/wants-link">
+    <label>Link to your want list on Discogs <small>Your Discogs username. Leave it blank for no link.</small><input name="name" value="{{ collection.wants_name or '' }}" maxlength="60" autocapitalize="none" autocomplete="off"></label>
+    <button class="btn">Save</button></form>
+    <p class="soft below">Everyone you share {{ collection.name }} with sees the link. It only works for them if your want list is public in your Discogs settings.</p>{% endif %}
+</section>
+
+<section class="card" id="fields">
+  <h2>Fields</h2>
+  <p class="soft">Rename anything freely. Your items keep their values. Every item also has notes, tags, price, date acquired, quantity and photos.</p>
+  <ul class="rows">
+  {% for f in fields %}
+    <li id="field-{{ f.id }}"><div class="move">
+      <form method="post" action="/fields/{{ f.id }}/move"><button class="btn" name="to" value="up" aria-label="Move {{ f.label }} up"{% if loop.first %} disabled{% endif %}>↑</button>
+        <button class="btn" name="to" value="down" aria-label="Move {{ f.label }} down"{% if loop.last %} disabled{% endif %}>↓</button></form></div>
+    <details>
+      <summary><b>{{ f.label }}</b> <span class="soft">{{ FIELD_TYPES[f.type] }}{% if f.role %}, {{ ROLE_NAMES[f.role]|lower }}{% endif %}{% if f.required %}, required{% endif %}</span></summary>
+      <div class="inside"><form method="post" action="/fields/{{ f.id }}">
+        <label>Label <input name="label" value="{{ f.label }}" maxlength="60" required></label>
+        {% if f.type == "dropdown" %}
+        <fieldset><legend>Choices</legend><p class="soft">Renaming a choice updates your items. Clearing one removes it from the list, but items that use it keep it.</p>
+          {% for o in f.options %}<input name="option" value="{{ o }}" maxlength="100" aria-label="Choice {{ loop.index }}">{% endfor %}</fieldset>
+        <label>More choices <small>One per line</small><textarea name="more" rows="2"></textarea></label>
+        {% endif %}
+        {% set roles = [] %}{% for r, types in ROLE_TYPES.items() if f.type in types %}{% set _ = roles.append(r) %}{% endfor %}
+        {% if roles %}<label>Special use <select name="role"><option value="">None</option>{% for r in roles %}<option value="{{ r }}"{% if r == f.role %} selected{% endif %}>{{ ROLE_NAMES[r] }}</option>{% endfor %}</select></label>{% endif %}
+        {% if f.type == "dropdown" %}<label>Pick for me changes it to <small>Only if the special use is "Changed by Pick for me"</small><select name="pick_value"><option value="">Leave as it is</option>{% for o in f.options %}<option{% if o == f.pick_value %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>{% endif %}
+        {% if source and f.type in ("text", "number", "dropdown") %}<label>Fill in from {{ source.NAME }} <select name="lookup_key"><option value="">Nothing</option>{% for k, v in source.FACTS.items() %}<option value="{{ k }}"{% if k == f.lookup_key %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>{% endif %}
+        {% if f.type != "checkbox" %}<label class="check"><input type="checkbox" name="required" value="1"{% if f.required %} checked{% endif %}> Required</label>{% endif %}
+        <button class="main">Save field</button></form>
+        <form method="post" action="/fields/{{ f.id }}/hidden"><input type="hidden" name="hidden" value="1"><button class="btn">Hide field</button> <span class="soft">Keeps its values.</span></form>
+      </div></details></li>
+  {% else %}<li class="soft">No fields yet.</li>{% endfor %}
+  </ul>
+  {% if hidden %}<h2>Hidden fields</h2><ul class="rows">
+  {% for f in hidden %}<li><div class="spread"><span><b>{{ f.label }}</b> <span class="soft">{{ FIELD_TYPES[f.type] }}, filled in on {{ f.used }} {{ "item" if f.used == 1 else "items" }}</span></span>
+    <form method="post" action="/fields/{{ f.id }}/hidden"><input type="hidden" name="hidden" value="0"><button class="btn">Show again</button></form></div>
+    <details class="confirm"><summary>Delete for good</summary><form method="post" action="/fields/{{ f.id }}/delete"><p>This deletes the field and its values from {{ f.used }} {{ "item" if f.used == 1 else "items" }}. It can't be undone.</p><button class="danger">Delete {{ f.label }}</button></form></details></li>{% endfor %}
+  </ul>{% endif %}
+  <form class="new" method="post" action="/collections/{{ collection.id }}/fields">
+    <h2>Add a field</h2>
+    <div class="form"><label>Label <input name="label" maxlength="60" required></label>
+    <label>Type <small>Can't be changed later</small><select name="type">{% for k, v in FIELD_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label class="full">Choices <small>For dropdowns only, one per line</small><textarea name="options" rows="3"></textarea></label></div>
+    <button class="main">Add field</button>
+  </form>
+</section>
+<section class="card"><h2>Import and export</h2>
+  <p>Add many things at once from a CSV file, or download {{ collection.name }} as one.</p>
+  <div class="acts below"><a class="btn" href="/collections/{{ collection.id }}/csv">Import or export</a></div></section>
+<details class="confirm"><summary>Delete this collection</summary>
+  <form method="post" action="/collections/{{ collection.id }}/delete"><p>This deletes {{ collection.name }} and its {{ count }} {{ "item" if count == 1 else "items" }}, with their photos. It can't be undone.</p>
+  <label>Type {{ collection.name }} to confirm <input name="confirm" autocomplete="off" required></label><button class="danger">Delete collection</button></form></details>
+{% endblock %}

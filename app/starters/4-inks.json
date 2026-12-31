@@ -1,0 +1,17 @@
+{
+  "name": "Inks",
+  "title_label": "Name",
+  "cover_shape": "wide",
+  "look": "bottles",
+  "pick_event": "inked",
+  "holds": "inks",
+  "fields": [
+    {"label": "Brand", "type": "text", "role": "subtitle"},
+    {"label": "Color", "type": "color", "role": "color"},
+    {"label": "Bottle or sample", "type": "dropdown", "options": ["Bottle", "Sample", "Cartridges"]},
+    {"label": "Percent left", "type": "number", "role": "amount"},
+    {"label": "Shimmer", "type": "checkbox"},
+    {"label": "Sheen", "type": "checkbox"},
+    {"label": "Rating", "type": "rating"}
+  ]
+}

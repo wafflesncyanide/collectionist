@@ -1,0 +1,6 @@
+{# For people a wishlist is shared with. `gifts` is always empty for the owner, who doesn't get this at all. #}
+{% macro gift(item, gifts) %}
+{% if item.id not in gifts %}<form method="post" action="/items/{{ item.id }}/gift"><button class="btn" aria-label="I'm getting {{ item.title }}">I'm getting this</button></form>
+{% elif gifts[item.id] %}<b>You're getting this</b><form method="post" action="/items/{{ item.id }}/gift/undo"><button class="btn" aria-label="I'm not getting {{ item.title }} after all">Not any more</button></form>
+{% else %}<b>Someone's getting this</b>{% endif %}
+{% endmacro %}

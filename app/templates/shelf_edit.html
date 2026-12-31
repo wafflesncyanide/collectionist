@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ shelf.name }}{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}?shelf={{ shelf.id }}">← {{ shelf.name }}</a></p>
+<h1>Edit {{ shelf.name }}</h1>
+{% if broken %}<p class="alert" role="alert">This shelf's filter used a field that has been deleted, so the shelf is empty. Change the filter, or delete the shelf.</p>{% endif %}
+<form class="card" method="post" action="/shelves/{{ shelf.id }}">
+  <label>Name <input name="name" value="{{ shelf.name }}" maxlength="60" required></label>
+  <div class="acts"><button class="main">Save name</button>
+  {% if shelf.kind == "smart" %}<a class="btn" href="/collections/{{ collection.id }}?{{ shelf.query }}&amp;change={{ shelf.id }}">Change filter</a>{% endif %}</div>
+</form>
+{% if shelf.kind == "manual" %}
+{% if on_it %}
+<section class="card" id="order">
+  <h2>Order</h2>
+  <p class="soft" id="how">Drag the handles, or select one and use the up and down arrow keys. Changes save as you go.</p>
+  <ol class="order" data-shelf="{{ shelf.id }}">
+  {% for i in on_it %}<li data-item="{{ i.id }}"><button type="button" class="handle" aria-label="Move {{ i.title }}" aria-describedby="how">⠿</button>
+    <span><b>{{ i.title }}</b>{% if i.by %} <span class="soft">{{ i.by }}</span>{% endif %}</span></li>{% endfor %}
+  </ol>
+  <p id="moved" role="status" class="soft"></p>
+</section>
+{% endif %}
+<form class="card" method="post" action="/shelves/{{ shelf.id }}/items">
+  <h2>What's on it</h2>
+  {% if items %}
+  <label>Find <input type="search" id="find" placeholder="Title or name" autocomplete="off"></label>
+  <ul class="choose">
+  {% for i in items %}<li><label class="check"><input type="checkbox" name="item" value="{{ i.id }}"{% if i.position is not none %} checked{% endif %}> <span><b>{{ i.title }}</b>{% if i.by %} <span class="soft">{{ i.by }}</span>{% endif %}</span></label></li>{% endfor %}
+  </ul>
+  <button class="main">Save choices</button>
+  {% else %}<p>{{ collection.name }} is empty. Add something to it first.</p>{% endif %}
+</form>
+<script src="/static/order.js" defer></script>
+{% endif %}
+<details class="confirm"><summary>Delete this shelf</summary>
+  <form method="post" action="/shelves/{{ shelf.id }}/delete"><p>This deletes the shelf. Everything on it stays in {{ collection.name }}.</p><button class="danger">Delete {{ shelf.name }}</button></form></details>
+{% endblock %}

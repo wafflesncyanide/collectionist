@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{# What the next page needs to know #}
+{% set keep = {"isbn": isbn or "", "wanted": 1 if wanted else 0}|urlencode %}
+{% set books = collection.lookup == "openlibrary" %}
+{% block title %}Find a {{ "book" if books else "record" }}{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}{{ '/wishlist' if wanted }}">← {{ collection.name }}{{ " wishlist" if wanted }}</a></p>
+<h1>Find a {{ "book" if books else "record" }}{{ " for the wishlist" if wanted }}</h1>
+{% if isbn %}<p class="alert" role="status">{% if results is none and not problem %}Open Library doesn't have ISBN {{ isbn }}. Search for the title instead, and your ISBN will be kept.{% else %}Keeping your ISBN, {{ isbn }}. Choose the same book, even if it's another edition.{% endif %}</p>{% endif %}
+<p class="below"><a class="btn" href="/collections/{{ collection.id }}/scan{{ "?wanted=1" if wanted }}">Scan a barcode</a></p>
+<form class="card find" action="/collections/{{ collection.id }}/lookup">
+  {% if wanted %}<input type="hidden" name="wanted" value="1">{% endif %}
+  <label>{% if isbn %}<input type="hidden" name="isbn" value="{{ isbn }}">{% endif %}{{ "Title or author" if isbn else "ISBN, title or author" if books else "Barcode, catalog number, artist or album" }}{% if books and not isbn %} <small>The ISBN finds your exact edition. It's the number by the barcode, and you can leave out the dashes.</small>{% endif %} <input type="search" name="q" value="{{ q }}" maxlength="200" required{% if not q %} autofocus{% endif %}></label>
+  <label>Search by <select name="by"><option value="">Anything</option>{% for k, v in ({"isbn": "ISBN", "title": "Title", "author": "Author"} if books else {"barcode": "Barcode", "catno": "Catalog number"}).items() %}<option value="{{ k }}"{% if by == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  {% if not books %}<label class="check"><input type="checkbox" name="all" value="1"{% if all %} checked{% endif %}> Include CDs and other formats</label>{% endif %}
+  <div class="acts"><button class="main">Search {{ source.NAME }}</button><a class="btn" href="/collections/{{ collection.id }}/items/new?{{ keep }}">Type it in instead</a></div>
+</form>
+{% if problem %}<p class="alert" role="alert">{{ problem }} You can still <a href="/collections/{{ collection.id }}/items/new?{{ keep }}">type it in</a>.</p>{% endif %}
+{% if results is not none %}
+<h2 role="status">{% if results %}{{ results|length }} {{ "match" if results|length == 1 else "matches" }}. Choose {{ "a book" if books else "your pressing" }}.{% else %}No matches{% endif %}</h2>
+{% if not results %}<p>Try fewer words, or <a href="/collections/{{ collection.id }}/items/new?{{ keep }}">type it in</a>.</p>{% endif %}
+<ul class="matches">
+{% for r in results %}<li><a href="/collections/{{ collection.id }}/items/new?release={{ r.id }}&amp;{{ keep }}">
+  {% if r.picture %}<img src="{{ r.picture }}" alt="" loading="lazy" width="90" height="90">{% else %}<span class="blank"></span>{% endif %}
+  <span><b>{{ r.title }}</b>
+    <span>{{ [r.artist, r.year, r.country, r.label, r.catno]|select|join(", ") }}</span>
+    <span>{{ r.format }}</span>
+    {% if r.id|string in owned %}<strong>{{ owned[r.id|string] }}</strong>{% endif %}</span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if books %}<p class="soft credit">Book details from <a href="https://openlibrary.org" rel="noopener" target="_blank">Open Library</a>.</p>{% else %}{% include "_discogs_note.html" %}{% endif %}
+{% endblock %}

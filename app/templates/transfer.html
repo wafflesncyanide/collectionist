@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Import and export {{ collection.name }}{% endblock %}
+{% macro items(n) %}{{ n }} {{ "item" if n == 1 else "items" }}{% endmacro %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>
+<h1>Import and export</h1>
+{% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+{% for p in past if p.id == done %}<p class="alert good" role="status">{{ items(p.n) }} added from {{ p.file_name }}. <a href="/collections/{{ collection.id }}?sort=added">See them</a></p>{% endfor %}
+{% if need_covers %}<section class="card">
+  <h2>Book covers</h2>
+  <p>{{ need_covers }} {{ "book has" if need_covers == 1 else "books have" }} an ISBN but no picture. Open Library may have {{ "its cover" if need_covers == 1 else "their covers" }}. Each takes a second or two, so a long list needs this page left open. If you stop, you can carry on later.</p>
+  <div class="acts below"><button class="main" id="get-covers" data-url="/collections/{{ collection.id }}/book-covers">Get covers</button></div>
+  <p id="covers-status" role="status"></p>
+  <details hidden><summary>Books without a cover</summary><ul id="covers-missing"></ul></details>
+</section>{% endif %}
+<form class="card" method="post" action="/collections/{{ collection.id }}/import" enctype="multipart/form-data">
+  <h2>Import a CSV file</h2>
+  <p>Add many things at once, from a spreadsheet or another site's export. You'll see what would be added before anything is saved. What you already have isn't changed.</p>
+  <label>CSV file <input type="file" name="file" accept=".csv,.tsv,.txt,text/csv" required></label>
+  <button class="main">Continue</button>
+</form>
+<section class="card">
+  <h2>Export {{ collection.name }}</h2>
+  <p>Download {{ items(count) }} as a CSV file, which opens in any spreadsheet. It has every field that isn't hidden, but not photos, shelves or history.</p>
+  <div class="acts below"><a class="btn" href="/collections/{{ collection.id }}/export" download>Download CSV</a></div>
+</section>
+{% if past %}<section class="card"><h2>Past imports</h2><ul class="rows">
+  {% for p in past %}<li><b>{{ p.file_name }}</b> <span class="soft">{{ items(p.n) }}, {{ p.finished_at|nice_date }}</span>
+    <details class="confirm"><summary>Undo this import</summary><form method="post" action="/imports/{{ p.id }}/undo"><p>This deletes the {{ items(p.n) }} it added, with any changes or photos you've added to them since. It can't be undone.</p><button class="danger">Delete {{ items(p.n) }}</button></form></details></li>{% endfor %}
+</ul></section>{% endif %}
+{% if need_covers %}<script src="/static/covers.js" defer></script>{% endif %}
+{% endblock %}

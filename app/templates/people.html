@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Your people{% endblock %}
+{% set is_child = user.role == "child" %}
+{% block main %}
+<h1>Your people</h1>
+{% if is_child %}<p class="soft">You can share with everyone here. To add someone, ask {{ adults|map(attribute="display_name")|join(" or ") }}.</p>
+{% else %}<p class="soft">These are the people you can share with, and who can share with you. Being on this list doesn't share anything by itself.{% if open_to_all %} It has every adult with an account here, because that's how an admin set it up.{% endif %}</p>{% endif %}
+{% if new_link %}<section class="card" id="link"><h2>{{ "Send the child this link" if link_kind == "child" else "Send them this link" }}</h2>
+  <p>It works once, for {{ LINK_DAYS }} days. {{ "Anyone who has it can make a child account that you look after" if link_kind == "child" else "Anyone who has it can connect with you" }}, so send it privately. It won't be shown again.</p>
+  <div class="inline"><label>Link <input id="newLink" value="{{ new_link }}" readonly></label><button class="main" type="button" id="copyLink">Copy</button></div></section>{% endif %}
+<section class="card">
+{% if known %}<ul class="rows">{% for p in known %}
+  <li>{% set about %}<b>{{ p.display_name }}</b> <span class="soft">{{ p.username }}{% if p.role == "child" and not is_child %}, child{% endif %}{% if p.id in family %}, family{% endif %}{% if not p.active %}, account turned off{% endif %}</span>{% endset %}
+  {% if is_child %}<p>{{ about }}</p>{% else %}<details><summary>{{ about }}</summary><div class="inside">
+    <form method="post" action="/people/{{ p.id }}/family"><input type="hidden" name="family" value="{{ 0 if p.id in family else 1 }}">
+      <p>{% if p.id in family %}Children you look after can share with {{ p.display_name }}. If you change this, anything they share with each other stops being shared.{% else %}Family can share with children you look after, and the other way around.{% endif %}</p>
+      <button class="btn">{{ "Not family" if p.id in family else "Mark as family" }}</button></form>
+    {% if p.role == "child" %}<p class="soft">{{ p.display_name }} is on your list because one of their adults marked you as family.</p>
+    {% elif not open_to_all %}<form method="post" action="/people/{{ p.id }}/disconnect"><p>This takes {{ p.display_name }} off your list and you off theirs. Anything you share with each other stops being shared{{ ", and so does anything shared with children you look after" if children }}. Nothing is deleted.</p>
+      <button class="danger">Disconnect from {{ p.display_name }}</button></form>{% endif %}</div></details>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>Nobody yet.{% if not open_to_all and not is_child %} Make a link and send it to someone who has an account here.{% endif %}</p>{% endif %}
+</section>
+{% if not is_child %}
+{% if children or child_invites %}<section class="card" id="children"><h2>Children you look after</h2>
+  <p>They can only share with you, each other, and people you mark as family. You can't see their collections unless they share them with you.</p>
+  {% if children %}<ul class="rows">{% for c in children %}{% set others = c.adults|rejectattr("id", "equalto", user.id)|list %}
+  <li><details><summary><b>{{ c.display_name }}</b> <span class="soft">{{ c.username }}{% if others %}, also looked after by {{ others|map(attribute="display_name")|join(" and ") }}{% endif %}{% if not c.active %}, turned off{% endif %}</span></summary><div class="inside">
+    <form method="post" action="/children/{{ c.id }}/password"><label>New password for {{ c.display_name }} <input type="password" name="password" autocomplete="new-password" minlength="10" required></label><button class="btn">Set password</button></form>
+    {% if c.locked %}<p class="soft">An admin turned this account off.</p>{% else %}<form method="post" action="/children/{{ c.id }}/active"><input type="hidden" name="active" value="{{ 0 if c.active else 1 }}">
+      <p class="soft">{{ "Turning the account off signs them out and keeps everything they've added." if c.active else "They can't sign in right now." }}</p><button class="btn">{{ "Turn off" if c.active else "Turn on" }}</button></form>{% endif %}
+    {% set choices = known|rejectattr("role", "equalto", "child")|selectattr("active")|rejectattr("id", "in", c.adults|map(attribute="id")|list)|list %}
+    {% if choices %}<form method="post" action="/children/{{ c.id }}/adults"><label>Add another adult <small>They'll be able to do everything you can here, and their family counts too.</small>
+      <select name="adult" required><option value="">Choose a person</option>{% for a in choices %}<option value="{{ a.id }}">{{ a.display_name }} ({{ a.username }})</option>{% endfor %}</select></label><button class="btn">Add adult</button></form>{% endif %}
+    {% if others %}<form method="post" action="/children/{{ c.id }}/leave"><p class="soft">{{ others|map(attribute="display_name")|join(" and ") }} will still look after {{ c.display_name }}.</p><button class="btn">Stop looking after {{ c.display_name }}</button></form>{% endif %}
+    <details class="confirm"><summary>Make this a regular account</summary><form method="post" action="/children/{{ c.id }}/graduate">
+      <p>{{ c.display_name }} keeps everything, and can share with other adults, use Discogs want lists and invite children. You won't be able to set the password or turn the account off. Only an admin can undo this.</p>
+      {% if c.siblings %}<label class="check"><input type="checkbox" name="keep_family" value="1" checked> Mark {{ c.display_name }} as family, to keep sharing with their brothers and sisters</label>{% endif %}
+      <button class="danger">Make this a regular account</button></form></details>
+  </div></details></li>{% endfor %}</ul>{% endif %}
+  {% if child_invites %}<form class="below" method="post" action="/people/children"><button class="main">Invite a child</button></form>{% endif %}
+</section>{% endif %}
+{% if not open_to_all %}<section class="card"><h2>Connect with someone</h2>
+  <p>They need an account here. When they open your link and accept, you'll be on each other's lists.</p>
+  <form class="below" method="post" action="/people"><button class="main">Make a link</button></form>
+</section>{% endif %}
+{% if links %}<section class="card"><h2>Links not used yet</h2><ul class="rows">{% for l in links %}<li class="spread"><span>{{ "For a child" if l.kind == "child" else "For connecting" }}, stops working on {{ l.expires_at|nice_date }}</span>
+    <form method="post" action="/people/links/{{ l.id }}/cancel"><button class="btn">Cancel link</button></form></li>{% endfor %}</ul></section>{% endif %}
+{% endif %}
+<script src="/static/people.js" defer></script>
+{% endblock %}

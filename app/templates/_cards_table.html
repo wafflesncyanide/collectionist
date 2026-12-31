@@ -1,0 +1,3 @@
+{% set rare = cards|selectattr("rarity")|first %}
+<div class="cards-table" tabindex="0" role="region" aria-label="Cards"><table><thead><tr><th>Number</th><th>{{ "Card" if rare else "Player" }}</th><th>{{ "Rarity" if rare else "Team" }}</th></tr></thead>
+<tbody>{% for c in cards %}<tr><td>{{ c.number }}</td><td>{{ c.player }}{% if c.rookie %} <small class="soft">rookie</small>{% endif %}</td><td>{{ c.rarity or c.team }}</td></tr>{% endfor %}</tbody></table></div>

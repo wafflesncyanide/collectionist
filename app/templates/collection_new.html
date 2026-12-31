@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New collection{% endblock %}
+{% block main %}
+<form class="card" method="post" action="/collections">
+  <h1>{{ "Start another collection" if collections else "Start your first collection" }}</h1>
+  <fieldset class="starters"><legend>What are you collecting?</legend>
+  {% for key, s in starters.items() %}
+    <label><input type="radio" name="starter" value="{{ key }}" required>
+      <span><b>{{ s.name }}</b><small>{% if s.fields %}{{ s.title_label }}, {{ s.fields|map(attribute="label")|map("lower")|join(", ") }}{% else %}Just a name. Add your own fields.{% endif %}</small></span></label>
+  {% endfor %}
+  </fieldset>
+  <label class="narrow">Name <small>Optional. Uses the name above if blank.</small><input name="name" maxlength="80"></label>
+  <p class="soft">You can rename, add, reorder and hide fields at any time.</p>
+  <button class="main">Create collection</button>
+</form>
+{% endblock %}

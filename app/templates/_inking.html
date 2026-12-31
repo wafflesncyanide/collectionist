@@ -1,0 +1,31 @@
+{# The pairings on a pen's or an ink's page. #}
+{% macro dot(color) %}{% if color %}<span class="dot" style="background:{{ color }}"></span>{% endif %}{% endmacro %}
+{% macro days(n) %}{{ "less than a day" if n < 1 else "1 day" if n == 1 else n ~ " days" }}{% endmacro %}
+{% macro other(l, is_pen) %}{% if is_pen %}{{ dot(l.color) }}{% if l.see_ink %}<a href="/items/{{ l.other_id }}">{{ l.ink }}</a>{% else %}{{ l.ink }}{% endif %}{% if l.ink_brand %} <span class="soft">{{ l.ink_brand }}</span>{% endif %}
+  {%- elif not l.see_pen %}a pen that isn't shared with you{% else %}<a href="/items/{{ l.item_id }}">{{ l.pen }}</a>{% if l.pen_brand %} <span class="soft">{{ l.pen_brand }}</span>{% endif %}{% endif %}{% endmacro %}
+{% macro section(item, holds, links, inks, today, can_edit) %}
+{% set is_pen = holds == "pens" or (links and links[0].item_id == item.id) %}
+{% set current = links|selectattr("ended", "none")|list %}{% set past = links|rejectattr("ended", "none")|list %}
+<section class="card" id="inking">
+  <h2>{{ "Ink" if is_pen else "Pens" }}</h2>
+  {% for l in current %}<p class="below">{{ "Inked with" if is_pen else "In" }} {{ other(l, is_pen) }} since {{ l.started|nice_date }}, {{ days(l.days) }}.</p>
+  {% if l.can_change %}<form class="inline" method="post" action="/links/{{ l.id }}/clean"><label>Cleaned on <input type="date" name="day" value="{{ today }}" min="{{ l.started }}" max="{{ today }}" required></label><button class="main">Cleaned</button></form>{% endif %}
+  {% else %}
+    {% if not is_pen %}<p class="soft">Not in a pen right now.</p>
+    {% elif holds != "pens" %}
+    {% elif not can_edit %}<p class="soft">Not inked right now.</p>
+    {% elif not inks %}<p class="soft">Not inked. To record what's in this pen, <a href="/collections/new">start an Inks collection</a> and add an ink.</p>
+    {% else %}<form class="inline" method="post" action="/items/{{ item.id }}/ink">
+      <label>Ink <select name="ink" required><option value="">Choose an ink</option>
+      {% for group in inks|groupby("collection_id") %}<optgroup label="{{ group.list[0].collection }}">{% for i in group.list %}<option value="{{ i.id }}">{{ i.title }}{% if i.brand %}, {{ i.brand }}{% endif %}{% if not i.free %} (used up){% endif %}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label>Inked on <input type="date" name="day" value="{{ today }}" max="{{ today }}" required></label>
+      <button class="main">Ink this pen</button></form>{% endif %}
+  {% endfor %}
+  {% if past %}<h3>History</h3><ul class="rows">
+  {% for l in past %}<li>{{ other(l, is_pen) }}<br><span class="soft">{{ l.started|nice_date }} to {{ l.ended|nice_date }}, {{ days(l.days) }}</span>
+    {% if l.can_change %}<details class="confirm"><summary>Change</summary>
+      {% if loop.first and is_pen and not current %}<form method="post" action="/links/{{ l.id }}/reopen"><button class="btn">It isn't cleaned yet</button></form>{% endif %}
+      <form method="post" action="/links/{{ l.id }}/delete"><input type="hidden" name="from" value="{{ 'pen' if is_pen else 'ink' }}"><button class="danger">Remove from history</button></form></details>{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
+</section>
+{% endmacro %}

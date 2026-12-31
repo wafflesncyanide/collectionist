@@ -1,0 +1,19 @@
+{
+  "name": "Records",
+  "title_label": "Album",
+  "cover_shape": "square",
+  "look": "crate",
+  "pick_event": "played",
+  "lookup": "discogs",
+  "fields": [
+    {"label": "Artist", "type": "text", "role": "subtitle", "lookup": "artist"},
+    {"label": "Genre", "type": "text", "lookup": "genre"},
+    {"label": "Label", "type": "text", "lookup": "label"},
+    {"label": "Pressing year", "type": "number", "lookup": "year"},
+    {"label": "Catalog number", "type": "text", "lookup": "catno"},
+    {"label": "Speed", "type": "dropdown", "options": ["33 rpm", "45 rpm", "78 rpm"], "lookup": "speed"},
+    {"label": "Media condition", "type": "dropdown", "options": ["Mint", "Near mint", "Very good plus", "Very good", "Good", "Fair", "Poor"]},
+    {"label": "Sleeve condition", "type": "dropdown", "options": ["Mint", "Near mint", "Very good plus", "Very good", "Good", "Fair", "Poor"]},
+    {"label": "Rating", "type": "rating"}
+  ]
+}

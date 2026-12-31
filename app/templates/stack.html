@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_checklist_name.html" import set_name %}
+{% block title %}Add a stack{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>
+{% if not chosen %}
+<h1>Add a stack</h1><p class="soft">Choose the set once, then type a number for each card.</p>
+{% macro choices(lists) %}<ul class="rows">{% for c in lists %}<li><p><a href="/collections/{{ collection.id }}/stack?checklist={{ c.id }}"><b>{{ set_name(c) }}</b></a> <span class="soft">{{ c.size }} {{ "card" if c.size == 1 else "cards" }}{% if c.game %}, {{ GAMES[c.game].name }}{% endif %}</span></p></li>{% endfor %}</ul>{% endmacro %}
+<section class="card"><h2>Find a set</h2><p class="soft">With a checklist, card numbers fill in the rest.</p>
+  <form class="inline" method="get" role="search"><label>Name, year or set code <input type="search" name="q" value="{{ q }}" maxlength="200" autofocus></label><button class="main">Search</button></form>
+  {% if found %}{{ choices(found) }}{% if found|length == 50 %}<p class="soft">Showing the first 50. Add another word to narrow it down.</p>{% endif %}
+  {% elif q %}<p class="below">Nothing found for “{{ q }}”. Try fewer words, or type the set below.</p>{% endif %}
+  {% if started %}<h3>Sets you've started</h3>{{ choices(started) }}{% endif %}{% if pasted %}<h3>From you and your people</h3>{{ choices(pasted) }}{% endif %}</section>
+<form class="card narrow" method="get"><h2>Or type the set</h2>
+  <label>Brand and set <small>Without the year, such as Upper Deck</small><input name="set" value="{{ typed.set }}" maxlength="200" required></label>
+  {% if ids.card_year %}<label>Year <small>For a season like 1991-92, type 1991</small><input name="year" value="{{ typed.year }}" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>{% endif %}
+  <button class="btn">Start</button>
+  <p class="soft">You'll type each {{ collection.title_label|lower }} yourself. To have them filled in, <a href="/checklists/new">add a checklist</a> first.</p></form>
+{% else %}
+<div class="title"><div><h1>{{ set_name(chosen) }}</h1><p>{% if chosen.checklist %}Type a card's number, or part of its name, and press Enter.{% else %}Type each card's number and {{ 'name' if ids.card_rarity else 'player' }}.{% endif %}</p></div>
+  <div class="acts"><a class="btn" href="/collections/{{ collection.id }}/stack?q={{ chosen.name|urlencode if chosen.checklist }}">Change set</a>{% if chosen.checklist %}<a class="btn" href="/collections/{{ collection.id }}/sets/{{ chosen.checklist }}">Missing cards</a>{% endif %}</div></div>
+<form class="card stack" id="stack" method="post" action="/collections/{{ collection.id }}/stack" data-here="{{ address }}">
+  {% if chosen.checklist %}<input type="hidden" name="checklist" value="{{ chosen.checklist }}">{% else %}<input type="hidden" name="set" value="{{ chosen.name }}"><input type="hidden" name="year" value="{{ chosen.year or '' }}">{% endif %}
+  <div class="inline"><label>Card number{{ " or name" if chosen.checklist }} <input id="number" name="number" value="{{ typed.number }}" maxlength="200" autocomplete="off"{% if digits %} inputmode="numeric"{% endif %} required autofocus></label><button class="main">Add</button>
+    {% set f = fields.card_parallel %}{% if f %}<label>{{ f.label }} <small>Stays until you change it</small>{% if f.type == "dropdown" %}<select name="parallel"><option value="">Regular</option>{% for o in f.options %}<option{% if o == chosen.parallel %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>{% else %}<input name="parallel" value="{{ chosen.parallel }}" maxlength="200" placeholder="Leave blank for the regular card">{% endif %}</label>{% endif %}</div>
+  <div id="more" aria-live="polite">
+    {% if ask %}<p class="alert">{{ ask }}</p>{% endif %}
+    {% if matches %}<div class="acts">{% for c in matches %}<button class="btn" name="pick" value="{{ c.number }}"{% if loop.first %} data-focus{% endif %}>{{ c.number }} {{ c.player }}</button>{% endfor %}</div>{% endif %}
+    {% if owned %}<div class="alert"><p>You already have card {{ typed.number }}, <a href="/items/{{ owned.id }}">{{ owned.title }}</a>{% if owned.quantity != 1 %} ({{ owned.quantity }} of them){% endif %}.</p>
+      <div class="acts below"><button class="main" name="again" value="more" data-focus>Add one more</button><button class="btn" name="again" value="separate">Add as a separate card</button></div></div>
+      <input type="hidden" name="player" value="{{ typed.player }}"><input type="hidden" name="team" value="{{ typed.team }}"><input type="hidden" name="rarity" value="{{ typed.rarity }}">
+    {% elif need_player or not chosen.checklist %}<div class="form">
+      <label>{{ collection.title_label }} <input name="player" value="{{ typed.player }}" maxlength="300" autocomplete="off"{% if need_player %} data-focus{% endif %}></label>
+      {% if ids.card_team %}<label>Team <input name="team" value="{{ typed.team }}" maxlength="200" autocomplete="off"></label>{% endif %}
+      {% if ids.card_rarity %}<label>Rarity <input name="rarity" value="{{ typed.rarity }}" maxlength="200" autocomplete="off"></label>{% endif %}
+      {% if ids.card_rookie %}<label class="check"><input type="checkbox" name="rookie" value="1"{% if typed.rookie %} checked{% endif %}> Rookie</label>{% endif %}</div>{% endif %}
+  </div>
+</form>
+<div id="done">
+  {% if done %}<div class="alert good" role="status"><p>{% if how == "more" %}You now have {{ done.quantity }} of <b>{{ done.title }}</b>.{% elif how == "wanted" %}<b>{{ done.title }}</b> was on the wishlist, so it's moved into the collection.{% else %}Added <b>{{ done.title }}</b>.{% endif %}</p>
+    {% if how == "new" %}<form method="post" action="/items/{{ done.id }}/delete" data-undo><button class="btn">Undo</button></form>{% endif %}</div>{% endif %}
+  {% if latest %}<section class="card"><h2>Latest from this set</h2><ul class="rows">{% for i in latest %}<li class="spread latest">
+    <span>{% if i.photos %}<img src="/images/{{ i.photos.front or i.photos.values()|first }}?size=small" alt="" width="40" height="56">{% endif %}<span><a href="/items/{{ i.id }}"><b>{{ i.custom[ids.card_number] }}</b> {{ i.title }}</a>{% if i.quantity != 1 %} <span class="soft">× {{ i.quantity }}</span>{% endif %}</span></span>
+    <span class="acts">{% for kind in ["front", "back"] %}<form method="post" action="/items/{{ i.id }}/photos" enctype="multipart/form-data" data-photo><input type="hidden" name="kind" value="{{ kind }}">
+      <label class="btn"><input type="file" name="photos" accept="image/*,.heic,.heif" capture="environment" aria-label="Photo of the {{ kind }} of {{ i.title }}"><span>{{ kind|capitalize }}{{ " ✓" if i.photos[kind] }}</span></label><noscript><button>Save photo</button></noscript></form>{% endfor %}</span></li>{% endfor %}</ul></section>{% endif %}
+</div>
+<script src="/static/stack.js" defer></script>
+{% endif %}
+{% endblock %}

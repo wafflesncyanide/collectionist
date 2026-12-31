@@ -1,0 +1,18 @@
+{
+  "name": "Trading cards",
+  "title_label": "Player",
+  "cover_shape": "portrait",
+  "look": "binder",
+  "pick_event": "picked",
+  "fields": [
+    {"label": "Team", "type": "text", "lookup": "card_team"},
+    {"label": "Year", "type": "number", "lookup": "card_year"},
+    {"label": "Brand and set", "type": "text", "role": "subtitle", "lookup": "card_set"},
+    {"label": "Card number", "type": "text", "lookup": "card_number"},
+    {"label": "Parallel", "type": "text", "lookup": "card_parallel"},
+    {"label": "Rookie", "type": "checkbox", "lookup": "card_rookie"},
+    {"label": "Autograph", "type": "checkbox"},
+    {"label": "Serial number", "type": "text"},
+    {"label": "Condition or grade", "type": "text"}
+  ]
+}

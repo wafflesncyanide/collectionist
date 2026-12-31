@@ -1,0 +1,16 @@
+{
+  "name": "Card games",
+  "title_label": "Card",
+  "cover_shape": "portrait",
+  "look": "binder",
+  "pick_event": "picked",
+  "fields": [
+    {"label": "Set", "type": "text", "role": "subtitle", "lookup": "card_set"},
+    {"label": "Card number", "type": "text", "lookup": "card_number"},
+    {"label": "Year", "type": "number", "lookup": "card_year"},
+    {"label": "Rarity", "type": "text", "lookup": "card_rarity"},
+    {"label": "Finish", "type": "dropdown", "options": ["Foil", "Reverse holo", "Etched foil", "Other"], "lookup": "card_parallel"},
+    {"label": "Condition", "type": "dropdown", "options": ["Near mint", "Lightly played", "Moderately played", "Heavily played", "Damaged"]},
+    {"label": "Grade", "type": "text"}
+  ]
+}

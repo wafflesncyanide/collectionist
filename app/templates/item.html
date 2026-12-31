@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_cover.html" import item_cover %}
+{% from "_gift.html" import gift %}
+{% from "_inking.html" import section as inking_section %}
+{% block title %}{{ item.title }}{% endblock %}
+{% set can_edit = collection.can_edit %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}{{ '/wishlist' if item.wanted }}">← {{ collection.name }}{{ " wishlist" if item.wanted }}</a></p>
+{% if request.query_params.got and not item.wanted and can_edit %}<div class="alert good spread" role="status">Moved into {{ collection.name }}, with today as the date acquired.<form method="post" action="/items/{{ item.id }}/want"><button class="btn">Undo</button></form></div>{% endif %}
+{% if item.wanted %}<div class="alert good spread"><span>{{ "On your wishlist" if collection.access == "owner" else "On %s's wishlist"|format(collection.owner_name) }}</span>
+  <div class="acts">{% if collection.access != "owner" %}{{ gift(item, gifts) }}{% endif %}
+  {% if can_edit %}<form method="post" action="/items/{{ item.id }}/got"><button class="btn">{{ "Got it" if collection.access == "owner" else "They have it now" }}</button></form>{% endif %}</div></div>{% endif %}
+<div class="detail">
+  <div class="photos">
+  {% if photos %}
+    <a href="/images/{{ photos[0].id }}"><img class="art" src="/images/{{ photos[0].id }}" alt="{{ KINDS[photos[0].kind] }} of {{ item.title }}. Opens full size."></a>
+  {% else %}{{ item_cover(item, collection, subtitle, color) }}{% endif %}
+  </div>
+  <div>
+    <div class="title"><div><h1>{{ item.title }}</h1>{% if subtitle %}<p>{{ item.custom.get(subtitle.id|string, "") }}</p>{% endif %}</div>
+      {% if can_edit %}<a class="btn" href="/items/{{ item.id }}/edit">Edit</a>{% endif %}</div>
+    <dl>
+    {% for f in fields if not subtitle or f.id != subtitle.id %}{% set value = item.custom.get(f.id|string) %}{% if value is not none and value != "" %}
+      <dt>{{ f.label }}</dt><dd>{% if f.type == "link" %}<a href="{{ value }}" rel="noreferrer noopener" target="_blank">{{ value }}</a>{% elif f.type == "color" %}<span class="dot" style="background:{{ value }}"></span>{{ value }}{% else %}{{ show(f, value) }}{% endif %}</dd>{% endif %}{% endfor %}
+    {% if item.price_cents is not none %}<dt>Price</dt><dd>{{ "%.2f"|format(item.price_cents / 100) }}</dd>{% endif %}
+    {% if item.acquired %}<dt>Date acquired</dt><dd>{{ item.acquired|nice_date }}</dd>{% endif %}
+    {% if item.quantity != 1 %}<dt>Quantity</dt><dd>{{ item.quantity }}</dd>{% endif %}
+    {% if tags %}<dt>Tags</dt><dd>{% for t in tags %}{% if item.wanted %}<span class="tag">{{ t.name }}</span>{% else %}<a class="tag" href="/collections/{{ collection.id }}?tag={{ t.id }}">{{ t.name }}</a>{% endif %} {% endfor %}</dd>{% endif %}
+    </dl>
+    {% if source == "discogs" %}{% include "_discogs_note.html" %}
+    {% elif source == "openlibrary" %}<p class="soft credit">Some details or pictures from <a href="https://openlibrary.org/books/{{ item.source_id }}" rel="noopener" target="_blank">Open Library</a>.</p>{% endif %}
+    {% if item.notes %}<h2>Notes</h2><p class="notes">{{ item.notes }}</p>{% endif %}
+    {% if history %}<h2>History</h2><ul>{% for h in history %}<li>{{ h.event|capitalize }} on {{ h.created_at|nice_date }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+</div>
+
+{% if (collection.holds and not item.wanted) or links %}{{ inking_section(item, collection.holds, links, inks, today, can_edit) }}{% endif %}
+{% if can_edit or photos %}<section class="card">
+  <h2>Photos</h2>
+  {% if photos %}<ul class="strip">
+  {% for p in photos %}<li>
+    <a href="/images/{{ p.id }}"><img src="/images/{{ p.id }}?size=small" alt="{{ KINDS[p.kind] }}, photo {{ loop.index }}. Opens full size." loading="lazy"></a>
+    <span>{{ KINDS[p.kind] }}{% if p.source %}, from {{ p.source }}{% endif %}</span>
+    {% if can_edit %}{% if not loop.first %}<form method="post" action="/images/{{ p.id }}/first"><button class="btn">Show first</button></form>{% endif %}
+    <details class="confirm"><summary>Delete</summary><form method="post" action="/images/{{ p.id }}/delete"><button class="danger">Delete photo {{ loop.index }}</button></form></details>{% endif %}
+  </li>{% endfor %}</ul>{% endif %}
+  {% if can_edit %}{% if offer %}<form class="found" id="offer" method="post" action="/items/{{ item.id }}/find-cover">
+    <img src="{{ offer.picture }}" alt="Cover from another edition" width="110" height="110">
+    <div><p>{{ "Your exact edition" if source == "openlibrary" else "Your exact pressing" }} has no cover, but another edition does. Is this the right one?</p>
+      <input type="hidden" name="cover" value="{{ offer.place }}">
+      <button class="main">Save this cover</button></div></form>
+  {% elif covers_on and item.source_id and not photos|selectattr("source")|list %}<form method="post" action="/items/{{ item.id }}/find-cover"><button class="btn">Look for a cover</button></form>{% endif %}
+  <form class="inline" method="post" action="/items/{{ item.id }}/photos" enctype="multipart/form-data">
+    <label>Add photos <input type="file" name="photos" accept="image/*,.heic,.heif" multiple required></label>
+    <label>These show the <select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}">{{ v|lower }}</option>{% endfor %}</select></label>
+    <button class="btn">Upload</button>
+  </form>{% endif %}
+</section>{% endif %}
+{% if can_edit %}
+{% if not item.wanted %}<section class="card" id="shelves">
+  <h2>Shelves</h2>
+  {% if shelves %}<form class="inline" method="post" action="/items/{{ item.id }}/shelves">
+    {% for s in shelves %}<label class="check"><input type="checkbox" name="shelf" value="{{ s.id }}"{% if s.id in on_shelves %} checked{% endif %}> {{ s.name }}</label>{% endfor %}
+    <button class="btn">Save shelves</button></form>
+  {% else %}<p class="soft">You haven't made any shelves to put this on. <a href="/collections/{{ collection.id }}/shelves">Make one</a>.</p>{% endif %}
+</section>{% endif %}
+<details class="confirm"><summary>Delete this item</summary>
+  <form method="post" action="/items/{{ item.id }}/delete"><p>This deletes {{ item.title }}, its photos and its history{% if links %}, including its {{ links|length }} {{ "inking" if links|length == 1 else "inkings" }}{% endif %}. It can't be undone.</p><button class="danger">Delete {{ item.title }}</button></form></details>
+{% endif %}
+{% endblock %}
