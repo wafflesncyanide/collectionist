@@ -3,6 +3,7 @@ import http.client
 import json
 import secrets
 import ssl
+import sys
 import urllib.error
 import urllib.request
 from urllib.parse import urlencode, urlsplit
@@ -63,7 +64,8 @@ def _request(address, key, path, method="GET", data=None, seconds=10):
     except (OSError, ValueError, http.client.HTTPException) as error:   # covers time-outs and every kind of network trouble
         if isinstance(getattr(error, "reason", error), ssl.SSLCertVerificationError):
             raise Problem("The server's security certificate isn't one this computer trusts.") from error
-        raise Problem("The server can't be reached. Check the address, and that you're on the right network.") from error
+        mac = " Also check that your Mac lets Collectionist use your network: System Settings, Privacy & Security, Local Network." if sys.platform == "darwin" else ""
+        raise Problem("The server can't be reached. Check the address, and that you're on the right network." + mac) from error
     if status >= 500:
         raise Problem("The server isn't working properly right now. Try again in a minute.")
     return status, body

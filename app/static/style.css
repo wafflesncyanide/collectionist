@@ -135,6 +135,18 @@ img.art { object-fit: cover; background: var(--panel); }
 .grid.planks .item { width: var(--wide); padding-top: 8px; } .grid.planks .art { height: var(--tall); } .grid.planks .cap { margin-top: 31px; }
 
 /* Pen tray: a block of walnut with a long groove carved for each row. The last groove runs all the way across, even with one pen in it. */
+.spines { --board: 282px; --row: 326px; display: flex; flex-wrap: wrap; column-gap: 2px; padding: 0 10px;
+  background: repeating-linear-gradient(to bottom, transparent 0 var(--board), var(--wood-1) var(--board), var(--wood-2) calc(var(--board) + 11px), var(--wood-3) calc(var(--board) + 11px) calc(var(--board) + 16px), var(--shade) calc(var(--board) + 16px), transparent calc(var(--board) + 29px) var(--row)); }
+.spines li { height: var(--row); padding-bottom: calc(var(--row) - var(--board)); display: flex; align-items: flex-end; }
+.spine { --round: linear-gradient(to right, rgba(0,0,0,.34), rgba(255,255,255,.2) 16%, transparent 38% 74%, rgba(0,0,0,.3)); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: 20px 0 16px;
+  overflow: hidden; border-radius: 3px 3px 1px 1px; text-decoration: none; color: var(--words); background: var(--round), var(--back); box-shadow: 1px 2px 6px var(--shade); transition: transform .18s ease-out; }
+.spine b, .spine span { writing-mode: vertical-rl; overflow: hidden; white-space: pre; text-overflow: ellipsis; }   /* app/spines.py has put the line breaks in */
+.spine b { flex: none; max-height: 100%; font-size: 15px; font-weight: 650; line-height: 1.2; }
+.spine span { flex: 0 1 auto; min-height: 0; width: 1.3em; font-size: 12px; line-height: 1.3; }
+.spine.rules { background: var(--round), linear-gradient(transparent 9px, var(--words) 9px 11px, transparent 11px 14px, var(--words) 14px 15px, transparent 15px calc(100% - 11px), var(--words) calc(100% - 11px) calc(100% - 9px), transparent calc(100% - 9px)), var(--back); }
+.spine.caps { background: var(--round), linear-gradient(var(--words) 12px, transparent 12px calc(100% - 8px), var(--words) calc(100% - 8px)), var(--back); }
+.spine.ends { background: var(--round), linear-gradient(rgba(0,0,0,.3) 12px, transparent 12px calc(100% - 10px), rgba(0,0,0,.3) calc(100% - 10px)), var(--back); }
+.spine:is(:hover, :focus-visible) { transform: translateY(-10px); }
 .tray { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; border-radius: 22px; background: #8a5236 url(wood.svg);
   box-shadow: inset 0 2px 1px rgba(255,226,196,.5), inset 0 -5px 6px rgba(0,0,0,.5), inset 3px 0 4px rgba(0,0,0,.2), inset -3px 0 4px rgba(0,0,0,.2), 0 8px 20px var(--shade); }
 .tray li { background: linear-gradient(rgba(24,8,2,.78), rgba(24,8,2,.5) 16%, rgba(24,8,2,.26) 42%, rgba(24,8,2,.08) 74%, rgba(24,8,2,.1) 88%, rgba(24,8,2,.4)); border-top: 2px solid rgba(255,222,188,.38); border-bottom: 1px solid rgba(20,8,2,.55); }
@@ -270,7 +282,7 @@ dialog .main { background: #f5be1b; color: #221a00; border: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
-  .grid .item:hover .art, .slot:hover .pen > g { transform: none; }
+  .spine:is(:hover, :focus-visible), .grid .item:hover .art, .slot:hover .pen > g { transform: none; }
 }
 
 /* Checklists and stacks of cards */

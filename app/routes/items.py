@@ -5,7 +5,7 @@ import re
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
-from app import config, coverart, discogs, facts, fields, images, inking, openlibrary, permissions, search, shelves
+from app import config, coverart, discogs, facts, fields, images, inking, openlibrary, pencompanion, permissions, search, shelves
 from app.auth import User
 from app.db import DB
 from app.facts import LookupFailed
@@ -138,9 +138,13 @@ def add_archive_cover(db, item_id, place):
 
 
 @router.get("/collections/{collection_id}/items/new")
-def new_item(request: Request, db: DB, user: User, collection_id: int, release: str = "", isbn: str = "", wanted: bool = False):
-    """`release` is the ID of a Discogs release or an Open Library edition. `isbn` is your own, if that edition isn't yours."""
+def new_item(request: Request, db: DB, user: User, collection_id: int, release: str = "", isbn: str = "", wanted: bool = False, ink: str = "", brand: str = "", color: str = ""):
+    """`release` is the ID of a Discogs release or an Open Library edition. `isbn` is your own, if that edition isn't yours.
+    `ink`, `brand` and `color` are an ink that was looked up. Its site can't be asked for just one, so the address carries them."""
     collection = permissions.collection(db, user, collection_id, "edit")
+    if collection["holds"] == "inks" and ink:
+        typed = {"title": ink[:300], "found_ink": "1", **pencompanion.fill(fields.load(db, collection_id), brand[:300], color)}
+        return form_page(request, db, user, collection, wanted=wanted, typed=typed)
     source = SOURCES.get(collection["lookup"])
     isbn = openlibrary.isbn13(isbn) if source is openlibrary else ""
     if not (source and source.ID.fullmatch(release)):
@@ -178,7 +182,7 @@ def create_item(request: Request, db: DB, user: User, collection_id: int, form: 
         if problem := add_archive_cover(db, item_id, place):
             return item_page(request, db, user, item_id, error=f"Saved, but without a cover. {problem}")
     if form.get("another"):
-        return go(f"/collections/{collection_id}/{'lookup?' if source_id else f'items/new?added={item_id}&'}wanted={int(wanted)}")
+        return go(f"/collections/{collection_id}/{'lookup?' if source_id else 'find-ink?' if form.get('found_ink') and collection['holds'] == 'inks' else f'items/new?added={item_id}&'}wanted={int(wanted)}")
     return go(f"/collections/{collection_id}/wishlist" if wanted else f"/items/{item_id}")
 
 

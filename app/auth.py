@@ -91,9 +91,14 @@ def sign_out_everywhere(db, user_id):
     db.execute("DELETE FROM computers WHERE user_id = ?", (user_id,))
 
 
+def owner(db):
+    """The one person using the desktop app."""
+    return db.execute("SELECT * FROM users WHERE role = 'admin' AND active ORDER BY id LIMIT 1").fetchone()
+
+
 def current_user(request: Request, db: DB):
     if config.WINDOW_KEY:   # main.py has already checked that it's the app's own window asking
-        return db.execute("SELECT * FROM users WHERE role = 'admin' AND active ORDER BY id LIMIT 1").fetchone()
+        return owner(db)
     user = db.execute(
         """SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id
            WHERE token_hash = ? AND expires_at > datetime('now') AND active""",

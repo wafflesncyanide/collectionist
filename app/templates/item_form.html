@@ -18,7 +18,10 @@
     <a href="/collections/{{ collection.id }}/lookup{{ "?wanted=1" if wanted }}">Search again</a></p></div>
   {% set place = place or (typed.cover if errors and collection.lookup == "openlibrary") %}
   {% if place %}<label class="check"><input type="checkbox" name="cover" value="{{ place }}"{% if errors or not other_edition %} checked{% endif %}> {{ "Save this cover. It's from another edition, so check it matches yours" if other_edition else "Save the cover from " ~ source.NAME }}</label>{% endif %}
-  {% if find_cover %}<div class="found" id="cover" data-from="/collections/{{ collection.id }}/cover?release={{ typed.source_id }}" role="status">Looking for a cover to save…</div>{% endif %}{% endif %}
+  {% if find_cover %}<div class="found" id="cover" data-from="/collections/{{ collection.id }}/cover?release={{ typed.source_id }}" role="status">Looking for a cover to save…</div>{% endif %}
+  {% elif typed.found_ink %}<input type="hidden" name="found_ink" value="1">
+  <p class="below">Filled in from Fountain Pen Companion.{% if not errors %} Check it, change anything you like, then add it.{% endif %} <a href="/collections/{{ collection.id }}/find-ink{{ "?wanted=1" if wanted }}">Search again</a></p>
+  {% elif not item and collection.holds == "inks" and user.role != "child" %}<p class="below"><a href="/collections/{{ collection.id }}/find-ink{{ "?wanted=1" if wanted }}">Look up an ink's brand and color</a> instead of typing them.</p>{% endif %}
   <div class="form">
   {% call wrap("title", collection.title_label, True) %}<input name="title" value="{{ typed.title }}" maxlength="300" required{{ bad("title") }}{% if not item %} autofocus{% endif %}>{% endcall %}
   {% for f in fields %}{% set name = "f%d" % f.id %}{% set value = typed[name]|default("", true) %}
@@ -50,6 +53,6 @@
     {% if not wanted %}<button class="btn" name="wanted" value="1" formnovalidate>Add to wishlist instead</button>{% endif %}{% endif %}
     <a class="btn" href="{{ '/items/%d' % item.id if item else '/collections/%d' % collection.id ~ ('/wishlist' if wanted else '') }}">Cancel</a></div>
 </form>
-{% if typed.source_id %}{% include "_discogs_note.html" %}{% endif %}
+{% if typed.source_id and collection.lookup == "discogs" %}{% include "_discogs_note.html" %}{% endif %}
 <script src="/static/form.js" defer></script>
 {% endblock %}

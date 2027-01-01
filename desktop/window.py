@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import shiboken6
-from PySide6.QtCore import QLockFile, QSettings, QStandardPaths, QUrl
+from PySide6.QtCore import QCameraPermission, QLockFile, QSettings, QStandardPaths, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEnginePermission, QWebEngineProfile, QWebEngineUrlRequestInterceptor
@@ -63,9 +63,17 @@ class Page(QWebEnginePage):
     def allow_camera(self, permission):
         """Only the app's own scanning page asks, and only for the camera."""
         if origin(permission.origin()) == self.home and permission.permissionType() == QWebEnginePermission.PermissionType.MediaVideoCapture:
-            permission.grant()
+            self.ask_the_system(QWebEnginePermission(permission))   # a copy, because this one is gone once we return
         else:
             permission.deny()
+
+    def ask_the_system(self, permission):
+        """A Mac asks the person the first time. If they say no, the page finds no camera, and offers a photo instead. Elsewhere nothing is asked."""
+        application, camera = QApplication.instance(), QCameraPermission()
+        if application.checkPermission(camera) == Qt.PermissionStatus.Undetermined:
+            application.requestPermission(camera, self, lambda _: permission.grant())
+        else:
+            permission.grant()
 
 
 class Window(QMainWindow):
@@ -150,7 +158,8 @@ def main():
     application = QApplication(sys.argv)
     application.setApplicationName("Collectionist")
     application.setDesktopFileName("collectionist")
-    application.setWindowIcon(QIcon(str(ICON)))
+    if sys.platform != "darwin":   # a Mac uses the one the app was packaged with
+        application.setWindowIcon(QIcon(str(ICON)))
     folder = service.data_folder()
     try:
         service.prepare(folder)

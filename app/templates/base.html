@@ -20,14 +20,14 @@
     {% for c in collections if c.access != "owner" %}{% if loop.first %}<span class="soft">Shared with me</span>{% endif %}{{ room(c) }}{% endfor %}
   </nav>
   <details class="menu">
-    <summary>{{ "Menu" if ALONE() else user.display_name }}</summary>
+    {% set to_do = (sync_waiting or 0) + (1 if sync_asks else 0) %}<summary>{{ "Menu" if ALONE() else user.display_name }}{% if to_do %} ({{ to_do }}){% endif %}</summary>
     <div>
       <button type="button" data-theme-toggle>Dark mode</button>
       {% if not ALONE() %}<a href="/people">Your people</a>{% endif %}
       {% if lists_waiting %}<a href="/checklists">Checklists to check ({{ lists_waiting }})</a>{% endif %}
       {% if not ALONE() %}<a href="/account">Your account</a>{% endif %}
       {% if user.role == 'admin' %}{% if ALONE() %}<a href="/checklists">Checklists</a>{% else %}<a href="/users">Accounts</a>{% endif %}<a href="/backups">Backups</a><a href="/settings">Settings</a>{% endif %}
-      {% if DESKTOP() and user.role == 'admin' %}<a href="/server">{{ "Your server" if sync_waiting is not none else "Connect to a server" }}</a>{% if sync_waiting %}<a href="/server/decisions">Needs your decision ({{ sync_waiting }})</a>{% endif %}{% endif %}
+      {% if DESKTOP() and user.role == 'admin' %}<a href="/server">{{ "Your server" if sync_waiting is not none else "Connect to a server" }}</a>{% if sync_asks %}<a href="/server/matches">Are these the same?</a>{% endif %}{% if sync_waiting %}<a href="/server/decisions">Needs your decision ({{ sync_waiting }})</a>{% endif %}{% endif %}
       <a href="/about">About</a>
       {% if not ALONE() %}<form method="post" action="/logout"><button>Sign out</button></form>{% endif %}
     </div>
@@ -36,6 +36,7 @@
 </div></header>
 <main class="wrap" id="main">
 {% if backup_problem %}<p class="alert" role="alert">{{ backup_problem }} <a href="/backups">See backups</a></p>{% endif %}
+{% if sync_stopped %}<p class="alert" role="alert">Your server no longer accepts this computer, so nothing is syncing. <a href="/server">Approve it again</a></p>{% endif %}
 {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
 {% if saved %}<p class="alert good" role="status">{{ saved if saved is string else "Saved." }}</p>{% endif %}
 {% block main %}{% endblock %}

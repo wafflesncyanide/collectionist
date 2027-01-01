@@ -17,7 +17,7 @@
     {% if collection.lookup == "discogs" %}{% if mine and user.role != "child" %}<a class="btn" href="/collections/{{ collection.id }}/wants">Discogs want list</a>
     {% elif collection.wants_name %}<a class="btn" href="https://www.discogs.com/wantlist?user={{ collection.wants_name|urlencode }}" rel="noopener" target="_blank">{{ collection.owner_name }}'s want list on Discogs</a>{% endif %}{% endif %}
     {% if for_cards %}<a class="btn" href="/collections/{{ collection.id }}/sets">Sets</a>{% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/stack">Add a stack</a>{% endif %}{% endif %}
-    {% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/{{ 'lookup' if collection.lookup else 'items/new' }}">Add item</a>{% endif %}
+    {% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/{{ add_page }}">Add item</a>{% endif %}
     <button class="pick" id="pick" data-collection="{{ collection.id }}"{% if not total %} disabled{% endif %}>Pick for me</button>
   </div>
 </div>
@@ -40,7 +40,7 @@
       <a class="btn" href="{{ link(dir='up' if down else 'down', sort=sort, page=None) }}" aria-label="{{ 'Descending. Switch to ascending' if down else 'Ascending. Switch to descending' }}">{{ "↓" if down else "↑" }}</a>
     </div>
     <div class="looks" role="group" aria-label="Look">
-      {% for v, label in [(collection.look, VIEWS[collection.look])] * (collection.look in VIEWS) + [("covers", "Covers"), ("list", "List")] %}<a href="{{ link(view=v, page=None) }}"{% if v == view %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% for v, label in [(collection.look, VIEWS[collection.look])] * (collection.look in VIEWS) + ([("spines", "Spines")] if others else []) + [("covers", "Covers"), ("list", "List")] %}<a href="{{ link(view=v, page=None) }}"{% if v == view %} aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
     </div>
   </div>
@@ -76,7 +76,7 @@
   <div class="empty">
   {% if params.q or active %}<p>Nothing matches this search and filter.</p><a class="btn" href="{{ here }}">Show everything</a>
   {% elif shelf %}<p>This shelf is empty right now.</p>{% if shelf.kind == "manual" and can_edit %}<a class="btn" href="/shelves/{{ shelf.id }}">Choose what goes on it</a>{% endif %}
-  {% else %}<p>Nothing here yet.</p>{% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/{{ 'lookup' if collection.lookup else 'items/new' }}">Add the first item</a>{% endif %}{% if mine %}<a href="/collections/{{ collection.id }}/csv">Import a CSV file</a>{% endif %}{% endif %}
+  {% else %}<p>Nothing here yet.</p>{% if can_edit %}<a class="btn" href="/collections/{{ collection.id }}/{{ add_page }}">Add the first item</a>{% endif %}{% if mine %}<a href="/collections/{{ collection.id }}/csv">Import a CSV file</a>{% endif %}{% endif %}
   </div>
 {% elif view == "list" %}
   {% set shown = columns[1:5] %}
@@ -105,6 +105,10 @@
 {% elif view == "bottles" %}
   {{ BOTTLE_PARTS }}<ul class="grid planks bottles" role="list" data-arrows>
   {% for i in items %}{% set maker = i.custom.get(by, "") %}{% set left = i.custom.get(amount.id|string) if amount else none %}<li><a class="item" href="/items/{{ i.id }}">{{ bottle(maker, i.custom.get(color.id|string) if color else None, left, "Sample" in i.custom.values()) }}<span class="cap"><b>{{ i.title }}</b><span>{{ maker }}{% if left is not none and left <= 0 %}{{ ", used up" if maker else "Used up" }}{% endif %}</span></span></a></li>
+  {% endfor %}</ul>
+{% elif view == "spines" %}
+  <ul class="spines" role="list" data-arrows>
+  {% for i in items %}{% set s = spines[i.id] %}{% set maker = i.custom.get(by, "") %}<li><a class="spine {{ s.bands }}" href="/items/{{ i.id }}" title="{{ i.title }}{% if maker %}, {{ maker }}{% endif %}" style="--back:{{ s.back }};--words:{{ s.words }};height:{{ s.tall }}px;width:{{ s.thick }}px"><b style="width:{{ s.lines|length * 1.2 }}em">{{ s.lines|join("\n") }}</b>{% if s.by %}<span>{{ s.by }}</span>{% endif %}</a></li>
   {% endfor %}</ul>
 {% elif view == "crate" %}
   {# --d is how far back each one stands: 0 is at the front. shelf.js changes it as you flip. #}

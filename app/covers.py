@@ -57,6 +57,12 @@ def _hills(w, h, a, b, rnd):
 PICTURES = [_planet, _sun, _waves, _stripes, _tiles, _hills]
 
 
+def colors(title):
+    """The background and words of the cover drawn for this title, so its spine matches."""
+    palette = random.Random(title).choice(PALETTES)
+    return palette[0], palette[3]
+
+
 def cover(title, subtitle="", shape="portrait", color=None):
     w, h = SIZES[shape]
     rnd = random.Random(title)

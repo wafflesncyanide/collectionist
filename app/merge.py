@@ -32,6 +32,16 @@ def alike(one, other):
     return all(same(k, one.get(k), other.get(k)) for k in one.keys() | other.keys())
 
 
+def agreed_so_far(base, mine, theirs):
+    """What's been agreed if a sync stops after the server has our changes, but before we have theirs: any simple value that's now the
+    same on both sides. Without this, changing it again here would look like a clash with our own last change."""
+    now = dict(base)
+    for key in base.keys() | mine.keys() | theirs.keys():
+        if key not in (*LISTS, "tags", "query", "held") and (":" not in key or key.startswith("f:")) and same(key, mine.get(key), theirs.get(key)):
+            now[key] = mine.get(key)
+    return {key: value for key, value in now.items() if value is not None}
+
+
 def _changed(base, doc, docs):
     """The keys one side has changed. Things that only went because the field or item they point to was deleted don't count."""
     for key in base.keys() | doc.keys():

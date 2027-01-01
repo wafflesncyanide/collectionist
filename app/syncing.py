@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from app import backups, decisions, db as database, images, merge, pairing, portable, server
 
 TRIES = 7
+log = logging.getLogger("uvicorn.error")
 _one = threading.Lock()
 _starting = threading.Lock()
 _finished = threading.Event()
@@ -20,16 +21,26 @@ _finished.set()
 # How far it has got, and how the last one in the background went: (worked, message). "ask" is what it needs to know before it can go
 # on (see pairing.py), and "answers" is what people have said so far. If the app is closed in between, it simply asks again.
 job = {"photos": 0, "sent": 0, "said": None, "ask": None, "answers": {}}
+# For autosync.py: the change counter here when it last synced, why the last one that started by itself failed, and whether it stopped
+# because someone was editing.
+last = {"number": None, "trouble": None, "held": False}
 
 
-def start(user_id, answers=None):
-    """Syncs in the background, because the first time can mean a lot of photos."""
+class Held(Exception):
+    """Someone started editing, so this can wait."""
+
+
+def start(user_id, answers=None, hold=None):
+    """Syncs in the background, because the first time can mean a lot of photos. One that starts by itself gives `hold`, which says
+    whether someone is editing right now. It doesn't say how it went unless there's something to do about it."""
     with _starting:
         if not _finished.is_set():
             return
         _finished.clear()
-    job.update(photos=0, sent=0, said=None, ask=None, answers=job["answers"] | (answers or {}))
-    threading.Thread(target=_work, args=(user_id,), daemon=True, name="sync").start()
+    job.update(photos=0, sent=0, ask=None, answers=job["answers"] | (answers or {}))
+    if not hold:
+        job["said"] = None
+    threading.Thread(target=_work, args=(user_id, hold), daemon=True, name="sync").start()
 
 
 def wait(seconds):
@@ -37,14 +48,18 @@ def wait(seconds):
     return _finished.wait(seconds)
 
 
-def _work(user_id):
+def _work(user_id, hold):
     try:
-        here, there, left = run(user_id, job["answers"])
-        job["answers"] = {}
+        here, there, left = run(user_id, job["answers"], hold)
+        job["answers"], last["trouble"] = {}, None
+        if hold:
+            return
         count = lambda n: f"{n} change{'' if n == 1 else 's'}"
         job["said"] = (True, f"Synced. {count(here)} came to this computer, and {count(there)} went to the server." if here or there else "Synced. Nothing had changed.")
         if left:
             job["said"] = (True, job["said"][1].replace("Nothing had", "Nothing else had") + f" {len(left)} need{'s' if len(left) == 1 else ''} your decision.")
+    except Held:
+        last["held"] = True
     except pairing.Ask as question:
         job["ask"] = question
     except server.NotApproved:
@@ -53,22 +68,25 @@ def _work(user_id):
         db.commit()
         db.close()
         job["said"] = (False, "The server no longer accepts this computer. Approve it again to go on syncing.")
-    except server.Problem as problem:
-        job["said"] = (False, str(problem))
-    except Exception:
-        logging.getLogger("uvicorn.error").exception("The sync stopped")
-        job["said"] = (False, "Something went wrong, so the sync stopped. Nothing was half saved.")
+    except Exception as problem:
+        if not isinstance(problem, server.Problem):
+            log.exception("The sync stopped")
+            problem = "Something went wrong, so the sync stopped. Nothing was half saved."
+        if hold:
+            last["trouble"] = str(problem)
+        else:
+            job["said"] = (False, str(problem))
     finally:
         _finished.set()
 
 
-def run(user_id, answers=None):
+def run(user_id, answers=None, hold=None):
     """Returns (how many things changed here, how many on the server, what needs a decision). Raises pairing.Ask if it needs answers."""
     if not _one.acquire(blocking=False):
         raise server.Problem("It's already syncing. Give it a moment.")
     try:
         for _ in range(TRIES):   # starts again if something changes on either side while it's working
-            done = _try(user_id, answers or {})
+            done = _try(user_id, answers or {}, hold)
             if done:
                 return done
         raise server.Problem("Things kept changing while syncing. Try again in a minute.")
@@ -107,7 +125,7 @@ def _theirs(known, answer, fresh):
     return {uid: doc for uid, doc in theirs.items() if doc.get("collection", uid) in theirs}   # a collection takes everything with it
 
 
-def _try(user_id, answers):
+def _try(user_id, answers, hold):
     saved, number, mine, known = _read(user_id)
     if not saved or not saved["connected_at"]:
         raise server.Problem("This computer isn't connected to a server.")
@@ -118,6 +136,8 @@ def _try(user_id, answers):
     for doc in answer["things"].values():
         portable.check(doc)
     theirs = _theirs(known, answer, fresh)
+    if hold and hold():
+        raise Held
     if _pair_up(user_id, number, mine, theirs, known, answers):
         return None   # something here has a new ID now, so start again
     result = merge.merge({} if fresh else {uid: base for uid, (base, _) in known.items()}, mine, theirs)
@@ -128,7 +148,7 @@ def _try(user_id, answers):
         their_number = server.send(saved, answer["history"], their_number, result.to_them)
         if their_number is None:   # someone changed something there since we asked
             return None
-    return _save(user_id, saved, number, known, answer["history"], their_number, result)
+    return _save(user_id, saved, number, mine, known, answer["history"], their_number, result, hold)
 
 
 def _pair_up(user_id, number, mine, theirs, known, answers):
@@ -158,7 +178,7 @@ def _pair_up(user_id, number, mine, theirs, known, answers):
 @contextmanager
 def paused():
     """Nothing can sync while something bigger is going on."""
-    if not _one.acquire(blocking=False):
+    if not _one.acquire(timeout=5):
         raise server.Problem("It's syncing right now. Try again once it has finished.")
     try:
         yield
@@ -174,7 +194,7 @@ def waiting(user_id):
 
 def settle(user_id, choices):
     """Applies choices: {(ID, key): (side, what the person was shown, their own text)}. Returns how many had changed since, and still wait."""
-    if not _one.acquire(blocking=False):
+    if not _one.acquire(timeout=5):
         raise server.Problem("It's syncing right now. Try again once it has finished.")
     db = database.connect()
     try:
@@ -235,19 +255,28 @@ def _remember(db, known, agreed):
                    [(uid, *(doc and json.dumps(doc) for doc in docs)) for uid, docs in agreed.items() if docs != known.get(uid)])
 
 
-def _save(user_id, saved, number, known, history, their_number, result):
+def _save(user_id, saved, number, mine, known, history, their_number, result, hold):
     if result.to_me:
-        backups.before_sync()
+        backups.before_sync(hours=1 if hold else 0)
     db = database.connect()
     try:
         db.execute("BEGIN IMMEDIATE")
         now = server.current(db)
         if not now or now["key"] != saved["key"]:
             raise server.Problem("This computer was disconnected.")
-        if _number(db) != number:   # someone changed something here, so this has to be worked out again
+        held = hold and result.to_me and hold()
+        if held or _number(db) != number:   # someone changed something here, so this has to be worked out again
             if history == saved["history"]:   # but the server has what we sent, and a newer change here shouldn't clash with that
-                _remember(db, known, {uid: docs for uid, docs in result.agreed.items() if uid not in result.to_me})
+                sent = {}
+                for uid, (base, theirs) in result.agreed.items():
+                    if uid not in result.to_me:
+                        sent[uid] = (base, theirs)
+                    elif uid in mine and theirs and (before := known.get(uid, (None, None))[0]):
+                        sent[uid] = (merge.agreed_so_far(before, mine[uid], theirs), theirs)
+                _remember(db, known, sent)
             db.commit()
+            if held:
+                raise Held
             return None
         new, old = portable.write(db, user_id, result.to_me)
         images.place(new, images.incoming(user_id))
@@ -255,7 +284,9 @@ def _save(user_id, saved, number, known, history, their_number, result):
         _remember(db, known, result.agreed)
         names = _names(result.conflicts)
         db.execute("UPDATE server SET history = ?, number = ?, synced_at = CURRENT_TIMESTAMP, waiting = ?", (history, their_number, names))
+        number = _number(db)   # saving theirs counted as changes too
         db.commit()
+        last["number"] = number
     except BaseException:
         db.rollback()
         raise

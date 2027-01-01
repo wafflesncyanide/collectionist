@@ -4,17 +4,18 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
-from app import cards, fields, images, inking, people, permissions, search, shelves
+from app import cards, fields, images, inking, people, permissions, search, shelves, spines
 from app.auth import User
 from app.db import DB
 from app.pages import Form, go, render
+from app.routes.inkfinder import add_page
 from app.routes.lookup import SOURCES
 
 router = APIRouter()
 STARTERS = {f.stem: json.loads(f.read_text("utf-8")) for f in sorted((Path(__file__).parent.parent / "starters").glob("*.json"))}
 SHAPES = {"portrait": "Tall, like a book", "square": "Square, like a record", "wide": "Wide, like a swatch"}
-LOOKS = {"shelf": "Bookshelf", "grid": "Plain grid", "tray": "Pen tray", "binder": "Card binder", "crate": "Record crate", "bottles": "Ink bottles"}
-VIEWS = {"tray": "Tray", "binder": "Binder", "crate": "Crate", "bottles": "Bottles"}   # looks that aren't covers, so they get their own button
+LOOKS = {"shelf": "Bookshelf", "spines": "Book spines", "grid": "Plain grid", "tray": "Pen tray", "binder": "Card binder", "crate": "Record crate", "bottles": "Ink bottles"}
+VIEWS = {"spines": "Spines", "tray": "Tray", "binder": "Binder", "crate": "Crate", "bottles": "Bottles"}   # looks that aren't covers, so they get their own button
 POCKETS = 9        # on one binder page
 PICK_EVENTS = {"picked": "Picked", "started": "Started", "played": "Played", "inked": "Inked"}
 
@@ -65,9 +66,11 @@ def shelf(request: Request, db: DB, user: User, collection_id: int, shelf: int =
                       (collection_id,)).fetchall()
     # The collection's own look, unless the address asks for covers or the list.
     view = request.query_params.get("view")
-    view = view if view in ("covers", "list") else collection["look"] if collection["look"] in VIEWS else "covers"
+    others = ["spines"] if collection["cover_shape"] == "portrait" and collection["look"] not in VIEWS else []   # any bookshelf can show its spines too
+    view = view if view in ("covers", "list", *others) else collection["look"] if collection["look"] in VIEWS else "covers"
     found = search.find(db, collection, field_list, request.query_params, shelf, size=2 * POCKETS if view == "binder" else None)
-    return render(request, "collection.html", db, user, collection=collection, view=view, VIEWS=VIEWS, POCKETS=POCKETS,
+    return render(request, "collection.html", db, user, collection=collection, add_page=add_page(db, user, collection), view=view, VIEWS=VIEWS, others=others,
+                  spines=_spines(db, field_list, found["items"]) if view == "spines" else {}, POCKETS=POCKETS,
                   inked={link["item_id"]: link for link in inking.now(db, user, [collection])} if view == "tray" else {},
                   for_cards=cards.parts(field_list), fields=field_list, tags=tags, columns=search.columns(collection, field_list), subtitle=fields.with_role(field_list, "subtitle"),
                   color=fields.with_role(field_list, "color"), amount=fields.with_role(field_list, "amount"), params=request.query_params, BLANK=search.BLANK,
@@ -75,6 +78,15 @@ def shelf(request: Request, db: DB, user: User, collection_id: int, shelf: int =
                   change=change if change and change["kind"] == "smart" else None,
                   can_save=not shelf and bool(shelves.clean(db, collection, request.url.query)),
                   **found)
+
+
+def _spines(db, field_list, items):
+    ids = [item["id"] for item in items]
+    photos = {row["id"]: row["name"] for row in db.execute(f"SELECT items.id, images.name FROM items JOIN images ON images.id = (SELECT id FROM images WHERE item_id = items.id ORDER BY position, id LIMIT 1) WHERE items.id IN ({','.join('?' * len(ids))})", ids)}
+    maker = fields.with_role(field_list, "subtitle")
+    by = str(maker["id"]) if maker else ""
+    format = next((str(f["id"]) for f in field_list if f["lookup_key"] == "format"), "")
+    return {item["id"]: spines.spine(item["title"], item["custom"].get(by), photos.get(item["id"]), item["custom"].get(format)) for item in items}
 
 
 # ---------- Settings ----------

@@ -152,6 +152,8 @@ def test_where_data_goes(monkeypatch, tmp_path):
     assert service.data_folder() == tmp_path / "collectionist"
     monkeypatch.setenv("XDG_DATA_HOME", "not/a/full/path")
     assert service.data_folder() == Path.home() / ".local/share/collectionist"
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert service.data_folder() == Path.home() / "Library/Application Support/Collectionist"
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
     assert service.data_folder() == tmp_path / "Local" / "Collectionist"
@@ -215,11 +217,7 @@ def test_a_backup_is_made_before_an_update(tmp_path):
     newest = look(folder, "PRAGMA user_version")[0][0]
     look(folder, f"PRAGMA user_version = {newest + 1}")
     assert "newer version" in open_app(folder)["problem"] and not list(folder.glob("backups/*.tar"))
-    look(folder, "DROP TABLE agreed")   # back to just before the last update
-    for name in ("history", "number", "synced_at", "waiting"):
-        look(folder, f"ALTER TABLE server DROP COLUMN {name}")
-    for (trigger,) in look(folder, "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name IN ('activity', 'images', 'item_links'))"):
-        look(folder, f"DROP TRIGGER {trigger}")
+    look(folder, "DROP TABLE ink_tokens")   # back to just before the last update
     look(folder, f"PRAGMA user_version = {newest - 1}")
     assert open_app(folder)["home"] == 200 and look(folder, "PRAGMA user_version")[0][0] == newest
     with tarfile.open(sorted(folder.glob("backups/*.tar"))[0]) as tar:

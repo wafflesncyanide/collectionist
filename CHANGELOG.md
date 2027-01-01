@@ -1,5 +1,14 @@
 # What's new
 
+## Not released yet
+
+- There's a desktop app for Macs with an Apple chip. The [README](README.md#the-desktop-app) says how to install it
+- Books can stand with their spines out, each in its cover's own colors. Press **Spines** above your books, or choose it as their look in the collection's settings. If you use the desktop app with a server, update the server first
+- Inks can be looked up by name on Fountain Pen Companion, which fills in the brand and color. You need a free account there, and the page says how to connect it. This adds a table to the database
+- Adding a book no longer says its details came from Discogs
+- The desktop app can sync by itself: when it opens, soon after you change something, and every 10 minutes. It waits while you're editing. You can turn it off on the page about your server
+- Changing something while it's syncing no longer asks you to choose between two of your own changes
+
 ## 1.1.0
 
 **There's now a desktop app for Windows and Linux.** It has everything except sharing, and works without a server or an account. The [README](README.md#the-desktop-app) says how to install it.

@@ -1,4 +1,4 @@
-"""Drives the desktop app's real window, off screen. Skipped unless requirements-desktop.txt is installed."""
+"""Drives the desktop app's real window, off screen except on a Mac. Skipped unless requirements-desktop.txt is installed."""
 import json
 import os
 import subprocess
@@ -70,7 +70,7 @@ print("FOUND " + json.dumps(found))
 
 
 def test_the_window(tmp_path):
-    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QTWEBENGINE_CHROMIUM_FLAGS": "--use-fake-device-for-media-stream=device-count=3", "COLLECTIONIST_DATA": str(tmp_path / "data"), "XDG_CONFIG_HOME": str(tmp_path / "config"), "XDG_DATA_HOME": str(tmp_path / "share")}
+    env = {**os.environ, **({} if sys.platform == "darwin" else {"QT_QPA_PLATFORM": "offscreen"}), "QTWEBENGINE_CHROMIUM_FLAGS": "--use-fake-device-for-media-stream=device-count=3", "COLLECTIONIST_DATA": str(tmp_path / "data"), "XDG_CONFIG_HOME": str(tmp_path / "config"), "XDG_DATA_HOME": str(tmp_path / "share")}
     done = subprocess.run([sys.executable, "-c", DRIVE], cwd=Path(__file__).parent.parent, env=env, capture_output=True, text=True, timeout=50)
     line = next((x for x in done.stdout.splitlines() if x.startswith("FOUND ")), None)
     assert line, done.stderr[-3000:]

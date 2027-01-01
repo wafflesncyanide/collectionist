@@ -1,4 +1,4 @@
-# Tests every change, on Linux and Windows. A version tag, such as v1.0.0, also builds images for PCs and 64-bit Raspberry Pis, and
+# Tests every change, on Linux, Windows and a Mac. A version tag, such as v1.0.0, also builds images for PCs and 64-bit Raspberry Pis, and
 # the desktop apps, which wait in a draft on the Releases page until someone has tried them and publishes it.
 name: Test and release
 on:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [ubuntu-latest, windows-latest]
+        system: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 20
     steps:
@@ -81,6 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd files && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes "**Windows:** get the file ending in Setup.exe. **Linux:** get the file ending in .AppImage. [How to install them](https://github.com/$GITHUB_REPOSITORY#the-desktop-app), and [what's new](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
+          cd files   # which also has a record of the image build, so only the apps are named here
+          sha256sum Collectionist-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" Collectionist-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "**Windows:** get the file ending in Setup.exe. **Mac:** get the file ending in .dmg. **Linux:** get the file ending in .AppImage. [How to install them](https://github.com/$GITHUB_REPOSITORY#the-desktop-app), and [what's new](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."

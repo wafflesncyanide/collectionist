@@ -5,7 +5,8 @@
 
 On Linux it's one file, which only runs on systems at least as new as the one it's made on. So the public one is made on the
 oldest system it's meant for, with uv's own Python, as a distribution's Python needs that distribution's libraries.
-On Windows it's an installer, made with Inno Setup 6 (https://jrsoftware.org/isinfo.php). GitHub makes both: see apps.yml.
+On Windows it's an installer, made with Inno Setup 6 (https://jrsoftware.org/isinfo.php).
+On a Mac it's a disk image, which holds the app and a link to the Applications folder to drag it onto. GitHub makes all three: see apps.yml.
 """
 import argparse
 import hashlib
@@ -14,6 +15,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -86,15 +88,34 @@ def for_linux(version, fetch):
     return file
 
 
+def for_mac(version):
+    # A Mac refuses an app whose signature is broken, so stop here if it is. This signature only shows the app is whole, not who made it.
+    os.environ.update(PYINSTALLER_STRICT_BUNDLE_CODESIGN_ERROR="1", PYINSTALLER_VERIFY_BUNDLE_SIGNATURE="1")
+    package()
+    disk = WORK / "disk"
+    shutil.rmtree(disk, ignore_errors=True)
+    disk.mkdir()
+    shutil.move(WORK / "program" / "Collectionist.app", disk)
+    (disk / "Applications").symlink_to("/Applications")
+    file = OUT / f"Collectionist-{version}-Mac.dmg"
+    command = ["hdiutil", "create", "-volname", "Collectionist", "-srcfolder", disk, "-format", "ULMO", "-ov", file]
+    for _ in range(4):   # it sometimes says something is busy, such as when the system is still looking through the new files
+        if subprocess.run(command).returncode == 0:
+            return file
+        time.sleep(5)
+    subprocess.run(command, check=True)
+    return file
+
+
 def main():
     options = argparse.ArgumentParser(description="Makes the app for the system this is run on.")
     options.add_argument("--fetch", action="store_true", help="on Linux, get the two tools it needs, if they're missing")
     fetch = options.parse_args().fetch
-    if sys.platform not in ("linux", "win32") or platform.machine() not in ("x86_64", "AMD64"):
-        sys.exit("This only makes the app for 64-bit PCs running Linux or Windows, and has to be run on one.")
+    if (sys.platform, platform.machine()) not in (("linux", "x86_64"), ("win32", "AMD64"), ("darwin", "arm64")):
+        sys.exit("This only makes the app for 64-bit PCs running Linux or Windows, and Macs with an Apple chip, and has to be run on one.")
     from app.config import VERSION
     OUT.mkdir(exist_ok=True)
-    file = for_windows(VERSION) if sys.platform == "win32" else for_linux(VERSION, fetch)
+    file = for_windows(VERSION) if sys.platform == "win32" else for_mac(VERSION) if sys.platform == "darwin" else for_linux(VERSION, fetch)
     print(f"{file}: {file.stat().st_size / 1e6:.0f} MB")
 
 

@@ -1,9 +1,10 @@
-"""Opens the finished app off screen, as GitHub does after making it, and checks that its first page comes up.
+"""Opens the finished app, as GitHub does after making it, and checks that its first page comes up.
 
     python desktop/check.py dist/Collectionist-1.1.0-x86_64.AppImage
     python desktop/check.py dist/Collectionist-1.1.0-Setup.exe         installs it, opens it, then uninstalls it
+    python desktop/check.py dist/Collectionist-1.1.0-Mac.dmg           copies the app out, checks its signature and opens it
 
-It uses a data folder of its own, so it never touches anyone's collections.
+It's off screen, except on a Mac. It uses a data folder of its own, so it never touches anyone's collections.
 """
 import json
 import os
@@ -22,7 +23,7 @@ SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 def opens(program, folder):
     """Returns the name of the first page, which the app only shows to its own window."""
-    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QTWEBENGINE_REMOTE_DEBUGGING": str(PORT), "COLLECTIONIST_DATA": str(folder / "data"), "XDG_DATA_HOME": str(folder / "share")}
+    env = {**os.environ, **({} if sys.platform == "darwin" else {"QT_QPA_PLATFORM": "offscreen"}), "QTWEBENGINE_REMOTE_DEBUGGING": str(PORT), "COLLECTIONIST_DATA": str(folder / "data"), "XDG_DATA_HOME": str(folder / "share")}
     running = subprocess.Popen([program], env=env, **({} if os.name == "nt" else {"start_new_session": True}))
     started = time.monotonic()
     try:
@@ -46,6 +47,19 @@ def opens(program, folder):
         running.wait(20)
 
 
+def from_disk_image(file, folder):
+    """Does what someone does by dragging the app to their Applications folder."""
+    disk, app = folder / "disk", folder / "Collectionist.app"
+    subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", disk, file], check=True, stdout=subprocess.DEVNULL)
+    try:
+        subprocess.run(["ditto", disk / app.name, app], check=True)
+    finally:
+        subprocess.run(["hdiutil", "detach", "-force", disk], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    print(f"{sum(f.stat().st_size for f in app.rglob('*') if f.is_file() and not f.is_symlink()) / 1e6:.0f} MB once it's copied")
+    return app / "Contents" / "MacOS" / "collectionist"
+
+
 def main():
     file = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -64,6 +78,8 @@ def main():
                 time.sleep(.2)
             else:
                 sys.exit("It didn't uninstall.")
+        elif file.suffix == ".dmg":
+            title = opens(from_disk_image(file, folder), folder)
         else:
             title = opens(file, folder)
         if "New collection" not in title or not (folder / "data" / "collections.db").exists():

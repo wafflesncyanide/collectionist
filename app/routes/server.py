@@ -4,7 +4,7 @@ import socket
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from app import config, server, syncing
+from app import config, server, settings, syncing
 from app.auth import Admin
 from app.computers import LONGEST_NAME
 from app.db import DB
@@ -27,7 +27,8 @@ def page(request, db, user, **values):
             values["link"], values["code"] = server.approval(saved)
         except server.Problem as problem:
             values["error"] = str(problem)
-    return render(request, "server.html", db, user, server=saved, waiting=json.loads(saved["waiting"]) if saved else [], usual_name=socket.gethostname()[:LONGEST_NAME], **values)
+    return render(request, "server.html", db, user, server=saved, waiting=json.loads(saved["waiting"]) if saved else [], usual_name=socket.gethostname()[:LONGEST_NAME],
+                  by_itself=settings.syncs_itself(db), trouble=syncing.last["trouble"], **values)
 
 
 @router.get("")
@@ -63,6 +64,12 @@ def check(request: Request, db: DB, user: Admin):
         except server.Problem as problem:
             return page(request, db, user, status=502, error=str(problem))
     return go("/server")
+
+
+@router.post("/automatic")
+def automatic(request: Request, db: DB, user: Admin, form: Form):
+    settings.set_syncs_itself(db, form.get("on") == "1")
+    return page(request, db, user, saved=True)
 
 
 @router.post("/sync")
@@ -133,9 +140,10 @@ def decide(request: Request, db: DB, user: Admin, form: Form):
 
 @router.post("/disconnect")
 def disconnect(request: Request, db: DB, user: Admin):
-    if not syncing.wait(0):
+    if not syncing.wait(5):
         raise HTTPException(409, "It's syncing right now. Try again once it has finished.")
     told = server.disconnect(db)
     syncing.job.update(ask=None, answers={})
+    syncing.last.update(number=None, trouble=None)
     return page(request, db, user, saved="Disconnected. Your collections are still on this computer." if told else
                 "Disconnected here, but the server couldn't be told. Remove this computer on your account page there too.")

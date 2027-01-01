@@ -14,7 +14,7 @@
   {% if server.connected_at %}
   <h1>Connected</h1>
   <p>This computer is connected to <a href="{{ server.address }}" rel="noopener" target="_blank">{{ server.address }}</a> as <b>{{ server.person }}</b>, since {{ server.connected_at|nice_date }}.</p>
-  <p>{% if server.synced_at %}Last synced {{ server.synced_at|nice_date }}.{% else %}Syncing adds the collections on this computer to your account there, and the ones there to this computer.{% endif %}</p>
+  <p>{% if server.synced_at %}Last synced {{ server.synced_at|nice_time }}.{% if trouble %} It tried by itself since, but it couldn't: {{ trouble }} It'll keep trying.{% elif not server.history %} A backup was restored since, so it won't sync by itself until you press <b>Sync now</b>.{% endif %}{% else %}Syncing adds the collections on this computer to your account there, and the ones there to this computer.{% if ALONE() %} After this first time, it can sync by itself.{% endif %}{% endif %}</p>
   {% if waiting %}<p><b>Needs your decision:</b></p>
   <ul class="plain">{% for name in waiting[:50] %}<li>{{ name }}</li>{% endfor %}{% if waiting|length > 50 %}<li>and {{ waiting|length - 50 }} more</li>{% endif %}</ul>
   <p class="soft">These were changed differently in both places. Each side keeps its own until you choose. Everything else is synced.</p>
@@ -27,6 +27,10 @@
   <script src="/static/server.js" defer></script>
   {% else %}
   <form method="post" action="/server/sync"><div class="acts below"><button class="btn{{ ' main' if not waiting }}">Sync now</button></div></form>{% endif %}
+  {% if ALONE() %}<form class="below" method="post" action="/server/automatic">
+    <label class="check"><input type="checkbox" name="on" value="1"{% if by_itself %} checked{% endif %}> Sync by itself while the app is open</label>
+    <p class="soft">That's when it opens, soon after you change something, and every 10 minutes. It waits while you're editing, and never chooses for you.</p>
+    <div class="acts below"><button class="btn">Save</button></div></form>{% endif %}
   {% else %}
   <h1>Approve this computer</h1>
   {% if code %}

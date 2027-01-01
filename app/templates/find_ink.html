@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set type_it = "/collections/%d/items/new?wanted=%d"|format(collection.id, wanted) %}
+{% block title %}Find an ink{% endblock %}
+{% block main %}
+<p class="back"><a href="/collections/{{ collection.id }}{{ '/wishlist' if wanted }}">← {{ collection.name }}{{ " wishlist" if wanted }}</a></p>
+<h1>Find an ink{{ " for the wishlist" if wanted }}</h1>
+{% if linked %}
+<form class="card find" action="/collections/{{ collection.id }}/find-ink">
+  {% if wanted %}<input type="hidden" name="wanted" value="1">{% endif %}
+  <label>Ink name <small>Without the brand, such as Kon-peki</small><input type="search" name="name" value="{{ name }}" maxlength="100" required{% if not name %} autofocus{% endif %}></label>
+  <label>Brand <small>Optional. Helps with names many brands use, such as Blue</small><input name="brand" value="{{ brand }}" maxlength="100"></label>
+  <div class="acts"><button class="main">Search Fountain Pen Companion</button><a class="btn" href="{{ type_it }}">Type it in instead</a></div>
+</form>
+{% if problem %}<p class="alert" role="alert">{{ problem }} You can still <a href="{{ type_it }}">type it in</a>.</p>{% endif %}
+{% if results is not none and not problem %}
+<h2 role="status">{% if results %}{{ results|length }} {{ "match" if results|length == 1 else "matches" }}. Choose your ink.{% else %}No matches{% endif %}</h2>
+{% if not results %}<p>{% if brand %}Check how the brand is spelled, or leave it blank.{% else %}Try fewer words, or leave out the brand.{% endif %} You can also <a href="{{ type_it }}">type it in</a>.</p>{% endif %}
+<ul class="matches">
+{% for ink in results %}<li><a href="/collections/{{ collection.id }}/items/new?{{ {"ink": ink.name, "brand": ink.brand, "color": ink.color, "wanted": wanted|int}|urlencode }}">
+  <span class="blank"{% if ink.color %} style="background:{{ ink.color }}"{% endif %}></span>
+  <span><b>{{ ink.name }}</b><span>{{ ink.brand }}</span>{% if not ink.color %}<span>No color given</span>{% endif %}
+    {% if ink.here %}<strong>{{ ink.here }}</strong>{% endif %}</span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+<section class="card narrow" id="token">
+  {% if linked %}<h2>Your token</h2>{% else %}<h2>Connect to Fountain Pen Companion</h2>
+  <p>It's a free website where people list their pens and inks. With your own account there, you can look up an ink by name and get its brand and color.</p>{% endif %}
+  {% if token_problem %}<p class="alert" role="alert">{{ token_problem }}</p>{% endif %}
+  {% if not can_lock %}<p class="soft below">The server's <code>TOKEN_KEY</code> is too short to keep a token safely. Use 32 or more characters, or remove it and the app will make its own.</p>
+  {% else %}<form class="new" method="post" action="/collections/{{ collection.id }}/find-ink/token">
+    {% if wanted %}<input type="hidden" name="wanted" value="1">{% endif %}
+    <p class="soft below">Sign in there, open <a href="{{ SITE }}/authentication_tokens" rel="noopener" target="_blank">API Tokens</a>, and create one. This app only searches for inks with it. It's encrypted here and never shown again, but treat it like a password: whoever has it can use your Fountain Pen Companion account.</p>
+    <label>{{ "New token" if linked else "Token" }} <input type="password" name="token" autocomplete="off" required></label>
+    <div class="acts"><button class="{{ 'btn' if linked else 'main' }}">{{ "Replace token" if linked else "Save token" }}</button>{% if not linked %}<a class="btn" href="{{ type_it }}">Type it in instead</a>{% endif %}</div>
+  </form>{% endif %}
+  {% if linked %}<form class="below" method="post" action="/collections/{{ collection.id }}/find-ink/forget"><button class="btn">Remove token</button></form>{% endif %}
+</section>
+<p class="soft credit">Ink names and colors from <a href="{{ SITE }}" rel="noopener" target="_blank">Fountain Pen Companion</a>, put together by the people who use it.</p>
+{% endblock %}

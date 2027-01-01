@@ -10,6 +10,7 @@ from app import fields, permissions, search
 from app.auth import User
 from app.db import DB
 from app.pages import go, render
+from app.routes.inkfinder import add_page
 
 router = APIRouter()
 
@@ -28,7 +29,7 @@ def wishlist(request: Request, db: DB, user: User, collection_id: int):
     field_list = fields.load(db, collection_id)
     items = [search.as_item(row) for row in db.execute(
         f"SELECT items.*, {search.COVER} FROM items WHERE collection_id = ? AND wanted ORDER BY id DESC", (collection_id,))]
-    return render(request, "wishlist.html", db, user, collection=collection, items=items, gifts=gifts_seen_by(db, user, collection),
+    return render(request, "wishlist.html", db, user, collection=collection, add_page=add_page(db, user, collection), items=items, gifts=gifts_seen_by(db, user, collection),
                   subtitle=fields.with_role(field_list, "subtitle"), color=fields.with_role(field_list, "color"))
 
 

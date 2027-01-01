@@ -25,6 +25,15 @@ def load(db):
         config.BACKUP_KEEP = int(_saved(db, "backup_keep") or BACKUP_KEEP)
 
 
+def syncs_itself(db):
+    """In the desktop app, whether it syncs without anyone pressing the button."""
+    return _saved(db, "auto_sync") != "off"
+
+
+def set_syncs_itself(db, on):
+    _save(db, "auto_sync", "" if on else "off")
+
+
 def set_discogs_token(db, token):
     """Saved encrypted, like people's own."""
     _save(db, "discogs_token", vault.lock(token) if token else "")

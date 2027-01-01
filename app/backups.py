@@ -9,6 +9,7 @@ import sqlite3
 import tarfile
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -89,9 +90,13 @@ def _copy(target):
     return copy
 
 
-def before_sync():
-    """The desktop app keeps its last few databases from just before a sync changed something. Photos aren't in these."""
+def before_sync(hours=0):
+    """The desktop app keeps its last few databases from just before a sync changed something. Photos aren't in these.
+    `hours` is how old the newest has to be before it makes another, so that ones from syncing by itself don't push out the rest."""
     config.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    newest = max((file.stat().st_mtime for file in config.BACKUP_DIR.glob("before-sync-*.db")), default=0)
+    if 0 <= time.time() - newest < hours * 3600:
+        return
     unfinished = config.BACKUP_DIR / "before-sync.unfinished"
     unfinished.unlink(missing_ok=True)
     _copy(unfinished).close()

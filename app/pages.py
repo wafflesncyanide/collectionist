@@ -28,7 +28,15 @@ def nice_date(text):
 
 templates.env.globals.update(cover=covers.cover, pen=covers.pen, PEN_PARTS=covers.PEN_PARTS,
                              bottle=covers.bottle, BOTTLE_PARTS=covers.BOTTLE_PARTS, show=fields.show, COOKIE_SECURE=lambda: config.COOKIE_SECURE, DESKTOP=lambda: config.DESKTOP, ALONE=lambda: bool(config.WINDOW_KEY), FIELD_TYPES=fields.TYPES)
-templates.env.filters["nice_date"] = nice_date
+
+
+def nice_time(text):
+    """A moment from today has its time, and an older one its day."""
+    at = datetime.fromisoformat(text).replace(tzinfo=UTC).astimezone()
+    return f"today at {at:%H:%M}" if at.date() == date.today() else nice_date(text)
+
+
+templates.env.filters.update(nice_date=nice_date, nice_time=nice_time)
 
 
 def render(request, template, db=None, user=None, status=200, **values):
@@ -38,8 +46,12 @@ def render(request, template, db=None, user=None, status=200, **values):
         if user["role"] == "admin":
             values["backup_problem"] = backups.problem()
             values["lists_waiting"] = checklists.waiting(db)
-            saved = db.execute("SELECT waiting FROM server").fetchone()   # only ever there in the desktop app
+            saved = db.execute("SELECT waiting, connected_at, synced_at FROM server").fetchone()   # only ever there in the desktop app
             values["sync_waiting"] = len(json.loads(saved["waiting"])) if saved else None
+            if saved:
+                from app import syncing   # here, because it needs this file first
+                values["sync_asks"] = bool(syncing.job["ask"])
+                values["sync_stopped"] = bool(saved["synced_at"] and not saved["connected_at"]) and not request.url.path.startswith("/server")
 
     def link(**changes):
         """This page's address with some of its options changed. None removes one."""

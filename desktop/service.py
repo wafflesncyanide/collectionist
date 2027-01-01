@@ -28,6 +28,8 @@ def data_folder():
         return Path(chosen).resolve()
     if sys.platform == "win32":
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Collectionist"
+    if sys.platform == "darwin":   # a Mac
+        return Path.home() / "Library" / "Application Support" / "Collectionist"
     shared = os.environ.get("XDG_DATA_HOME", "")
     return (Path(shared) if os.path.isabs(shared) else Path.home() / ".local" / "share") / "collectionist"
 
@@ -55,7 +57,7 @@ def _listen(folder):
         usual = 0
     for port in (usual, 0) if 1024 <= usual < 65536 else (0,):
         listener = socket.socket()
-        if sys.platform != "win32":   # or Linux keeps it reserved for a minute after closing. On Windows this would let others share it
+        if sys.platform != "win32":   # or Linux and Macs keep it reserved for a minute after closing. On Windows this would let others share it
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind(("127.0.0.1", port))

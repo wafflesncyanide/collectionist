@@ -22,7 +22,7 @@ CERTIFICATES = ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bun
 def get_ready():
     if getattr(sys, "frozen", False):
         _use_own_libraries_only_here()
-        _find_certificates()
+        find_certificates()
     if not can_sandbox():
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
     if file := os.environ.get("APPIMAGE"):
@@ -41,7 +41,7 @@ def _use_own_libraries_only_here():
         os.environ.pop("LD_LIBRARY_PATH", None)
 
 
-def _find_certificates():
+def find_certificates():
     """The package's own idea of where they are comes from the system it was made on."""
     usual = ssl.get_default_verify_paths()
     if not (usual.cafile or "SSL_CERT_FILE" in os.environ):

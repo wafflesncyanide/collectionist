@@ -1,4 +1,5 @@
 """Syncing between two copies of the app, each with its own database, both used through their real pages."""
+import html
 import io
 import json
 import os
@@ -40,6 +41,10 @@ class Side:
             reply = self.client.post(path, data=data)
             assert reply.status_code < 500, reply.text
             return reply
+
+    def client_get(self, path):
+        with self:
+            return html.unescape(self.client.get(path, follow_redirects=True).text)
 
     def rows(self, sql, *values):
         with self:

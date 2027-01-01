@@ -53,3 +53,20 @@ jobs:
           name: windows
           path: dist/*-Setup.exe
           if-no-files-found: error
+  mac:
+    runs-on: macos-latest   # has an Apple chip. Some of the packages it needs aren't made for Intel Macs
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951   # v10.4.2
+      - run: uv venv --managed-python --python 3.14 .venv && uv pip install -r requirements-build.txt -r requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q tests/test_desktop.py tests/test_window.py
+      - run: .venv/bin/python desktop/build.py
+      - run: .venv/bin/python desktop/check.py dist/*.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: mac
+          path: dist/*.dmg
+          if-no-files-found: error

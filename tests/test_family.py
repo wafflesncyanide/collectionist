@@ -106,6 +106,9 @@ def test_what_a_child_cannot_do(ann, ben):
                  "/users/3/graduate", "/users/sharing", "/users/invites"):
         assert max_.post(path, data={"family": "1", "name": "x"}).status_code == 403, path
     assert max_.get(f"/collections/{records}/wants").status_code == 403
+    inks, _ = new_collection(max_, "4-inks")
+    assert max_.get(f"/collections/{inks}/find-ink").status_code == 403 and max_.post(f"/collections/{inks}/find-ink/token").status_code == 403
+    assert "find-ink" not in max_.get(f"/collections/{inks}").text + max_.get(f"/collections/{inks}/items/new").text
     for page in ("/account", "/people", f"/collections/{records}", f"/collections/{records}/settings"):
         text = max_.get(page).text
         assert "want list" not in text and "Mark as family" not in text and "Make a link" not in text and "Disconnect" not in text, page

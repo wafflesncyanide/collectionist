@@ -3,7 +3,7 @@
 {% from "_gift.html" import gift %}
 {% block title %}{{ collection.name }} wishlist{% endblock %}
 {% set mine = collection.access == "owner" %}
-{% set add = "/collections/%d/%s?wanted=1"|format(collection.id, "lookup" if collection.lookup else "items/new") %}
+{% set add = "/collections/%d/%s?wanted=1"|format(collection.id, add_page) %}
 {% block main %}
 {% if collection.access != "wishlist" %}<p class="back"><a href="/collections/{{ collection.id }}">← {{ collection.name }}</a></p>{% endif %}
 <div class="title">
