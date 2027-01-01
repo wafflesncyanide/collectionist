@@ -1,7 +1,7 @@
 """Opens the finished app off screen, as GitHub does after making it, and checks that its first page comes up.
 
-    python desktop/check.py dist/Collectionist-1.0.0-x86_64.AppImage
-    python desktop/check.py dist/Collectionist-1.0.0-Setup.exe         installs it, opens it, then uninstalls it
+    python desktop/check.py dist/Collectionist-1.1.0-x86_64.AppImage
+    python desktop/check.py dist/Collectionist-1.1.0-Setup.exe         installs it, opens it, then uninstalls it
 
 It uses a data folder of its own, so it never touches anyone's collections.
 """

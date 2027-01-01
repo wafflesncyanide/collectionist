@@ -11,7 +11,7 @@ BACKUP_DIR = DATA_DIR / "backups"
 # Set COOKIE_SECURE=0 only to test over plain http from another machine.
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") != "0"
 
-VERSION = "1.0.0"   # CHANGELOG.md says what's in each one
+VERSION = "1.1.0"   # CHANGELOG.md says what's in each one
 # This app's public address. MusicBrainz asks for a way to contact whoever maintains an app.
 WEBSITE = "https://github.com/wafflesncyanide/collectionist"
 USER_AGENT = f"Collectionist/{VERSION}" + (f" (+{WEBSITE})" if WEBSITE else "")   # how it introduces itself to lookup sites

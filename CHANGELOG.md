@@ -1,9 +1,15 @@
 # What's new
 
-## Not released yet
+## 1.1.0
 
-- Groundwork for a desktop app that can sync: permanent IDs, connecting a computer to your account, syncing both ways, photos included, choosing what to keep when both sides changed the same thing, and combining collections or items made separately on both. The app has its own window, and can be built for Linux, but there's no download yet
+**There's now a desktop app for Windows and Linux.** It has everything except sharing, and works without a server or an account. The [README](README.md#the-desktop-app) says how to install it.
+
+- It can also connect to your server and sync both ways, photos included. The server has to be on 1.1.0 too
+- If the same thing was changed in both places, you choose which to keep. Collections and items made separately in both can be combined
 - When scanning with more than one camera, you can choose which to use, and it's remembered
+- Pasting a card checklist with very long lines no longer slows the app down
+
+Servers update their database for this, so make a backup first.
 
 ## 1.0.0
 

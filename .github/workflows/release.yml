@@ -83,4 +83,4 @@ jobs:
         run: |
           (cd files && sha256sum * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes "What's new is in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
+            --notes "**Windows:** get the file ending in Setup.exe. **Linux:** get the file ending in .AppImage. [How to install them](https://github.com/$GITHUB_REPOSITORY#the-desktop-app), and [what's new](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."

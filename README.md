@@ -1,6 +1,6 @@
 # Collectionist
 
-Keep track of what you collect: books, records, fountain pens, inks, trading cards, or anything else. You run it on your own computer or server, for yourself or your whole family.
+Keep track of what you collect: books, records, fountain pens, inks, trading cards, or anything else. Use it as an app on your own computer, or run it on a server for your whole family.
 
 ![A shelf of books](docs/books.png)
 
@@ -20,11 +20,52 @@ Keep track of what you collect: books, records, fountain pens, inks, trading car
 - **Keeps wishlists**, where family can mark what they're getting without you finding out.
 - **Shares safely.** Choose who can see or change each collection. Children get accounts that only share within the family.
 - **Shows which cards you're missing** from a set. An admin can load checklists for Magic, Pokémon, Cyberpunk and recent basketball.
-- **Lets you leave.** Collections go in and out as CSV files, and it backs itself up every night.
+- **Works offline.** The desktop app keeps everything on your computer, and can sync with your server if you have one.
+- **Lets you leave.** Collections go in and out as CSV files, and it backs itself up every day.
 
 It has no ads or tracking. It only contacts other sites to look things up, and lists them on its **About** page.
 
-## Install
+## Two ways to use it
+
+| | [Desktop app](#the-desktop-app) | [Server](#on-a-server) |
+|---|---|---|
+| Runs on | Windows or Linux | Anything with Docker |
+| Use it from | That computer | Any browser, including phones |
+| Accounts and sharing | No | Yes |
+| Works offline | Yes, apart from looking things up | On your own network, apart from looking things up |
+
+You can use both: the desktop app can sync with your account on a server.
+
+## The desktop app
+
+Get it from the [Releases page](https://github.com/wafflesncyanide/collectionist/releases/latest).
+
+**Windows 10 or 11, 64-bit:** run the file ending in `Setup.exe`. It doesn't need an administrator. It isn't signed, so Windows may say the publisher is unknown. If you got it from the page above, choose **More info**, then **Run anyway**.
+
+**Linux, 64-bit, Ubuntu 22.04 or about as new:** put the file ending in `.AppImage` somewhere it can stay, such as a folder named `Applications`. In its properties, allow it to run as a program, then open it. It adds itself to your menu.
+
+To check that a download is complete and unchanged, compare its SHA-256 with the one in `SHA256SUMS.txt`, on the same page.
+
+### Update or remove it
+
+To update, close the app and get the new file. On Windows, run it. On Linux, put it where the old one was and open it. The app doesn't look for updates itself. If a new version changes how your collections are stored, it makes a backup first.
+
+To remove it, uninstall it in Windows' settings, or delete the file on Linux. Your collections stay until you delete their folder:
+
+| | |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Collectionist` |
+| Linux | `~/.local/share/collectionist` |
+
+### Backups
+
+It makes one each day you use it. The **Backups** page shows them and can restore one. They're on the same computer, so copy the newest one somewhere else now and then.
+
+### Sync with a server
+
+This is optional. Choose **Connect to a server** in the menu, enter your server's address, and approve the computer there. After that, **Sync now** sends and gets changes. If the same thing was changed in both places, you choose which to keep. The server has to be on version 1.1.0 or later.
+
+## On a server
 
 You need [Docker](https://docs.docker.com/get-docker/) with Compose, on a PC or a 64-bit Raspberry Pi. Make a folder for the app, and in it run:
 
@@ -88,7 +129,7 @@ All of these are optional. Ones set here win over the **Settings** page, which t
 | `COOKIE_SECURE` | `1` | Set to `0` to allow plain `http://`. See HTTPS above |
 | `TZ` | UTC | The local time zone, such as `America/Chicago`. `compose.yaml` sets it |
 
-## Back up and restore
+### Back up and restore
 
 A backup is one `.tar` file with the database and photos. The app makes one every night at `BACKUP_HOUR`, checks it, and keeps the newest 14 in `/data/backups`. If the server was off, it catches up when it's back. Admins can see them under **Backups** in the menu, make one with a button, and get a warning on every page if they stop working.
 
@@ -116,7 +157,7 @@ docker compose start
 
 The data you had before is moved to `/data/before-restore-…`, not deleted.
 
-## If you run this for other people
+### If you run this for other people
 
 - **You can get at everything.** The app doesn't show admins other people's collections. But an admin can reset anyone's password and sign in as them, and whoever runs the server can read the database and photos.
 - **Children.** A child's account needs only a name, a username and a password, and the app asks for nothing else. It doesn't ask for an age. Many places have laws about children's information online, so check yours before inviting children who aren't your own family. This isn't legal advice.
@@ -132,7 +173,7 @@ uv venv .venv && uv pip install -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-Then open http://localhost:8000. Data goes in `data/`, which git ignores. To look around with invented items instead:
+Then open http://localhost:8000. For the desktop app, install `requirements-desktop.txt` too and run `python -m desktop.window`. `desktop/build.py` packages it. Data goes in `data/`, which git ignores. To look around with invented items instead:
 
 ```bash
 DATA_DIR=data/demo .venv/bin/python -m tests.demo
@@ -146,6 +187,8 @@ DATA_DIR=data/demo .venv/bin/uvicorn app.main:app --port 8010
 | `app/permissions.py` | The only place access is decided |
 | `app/backups.py` | Making and checking backups, and the nightly schedule |
 | `app/search.py` | Search, sort and filter |
+| `app/syncing.py`, `app/merge.py` | Syncing the desktop app with a server |
+| `desktop/` | The desktop app's window, and packaging it |
 | `app/routes/` | One file per area of the site |
 | `app/starters/` | Starter templates, as JSON |
 | `app/migrations/` | Database changes, run once each in order. Add files, don't edit old ones |
@@ -158,6 +201,6 @@ DATA_DIR=data/demo .venv/bin/uvicorn app.main:app --port 8010
 
 ## License
 
-Copyright (C) 2026 the Collectionist contributors. Free software under the [GNU Affero General Public License, version 3](LICENSE), with no warranty. If you change it and let other people use your version, you have to offer them your code. [CREDITS.md](CREDITS.md) lists the other projects it uses.
+Copyright (C) 2026-2027 the Collectionist contributors. Free software under the [GNU Affero General Public License, version 3](LICENSE), with no warranty. If you change it and let other people use your version, you have to offer them your code. [CREDITS.md](CREDITS.md) lists the other projects it uses.
 
 Names of games, teams, players and brands belong to their owners. This app isn't connected with or endorsed by any of them.
