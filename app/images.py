@@ -1,5 +1,7 @@
 """Saves uploaded photos: checks them, turns them upright, and removes hidden details such as GPS."""
 import io
+import logging
+import os
 import re
 import secrets
 import shutil
@@ -16,6 +18,7 @@ Image.MAX_IMAGE_PIXELS = 100_000_000   # it refuses anything over twice this
 MOST_PIXELS = 64_000_000               # once a JPEG has been read at a smaller size. Phones' other photos are up to 50 million
 SPARE_BYTES = 200_000_000
 _one = threading.Lock()
+_log = logging.getLogger("uvicorn.error")
 FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "HEIF")
 KINDS = {"cover": "Cover", "front": "Front", "back": "Back", "photo": "Photo"}
 
@@ -127,8 +130,19 @@ def place(names, folder):
 
 def delete(names):
     for name in names:
-        path(name).unlink(missing_ok=True)
-        path(name, small=True).unlink(missing_ok=True)
+        for small in (False, True):
+            _remove(path(name, small))
+
+
+def _remove(file):
+    for _ in range(20):
+        try:
+            return file.unlink(missing_ok=True)
+        except PermissionError:
+            if os.name != "nt":
+                raise
+            time.sleep(.1)   # Windows won't delete a file while it's being read, such as by a page that's still loading
+    _log.warning("A deleted photo is still in use, so its file was left behind: %s", file.name)
 
 
 def add(db, item_id, data, kind, source=None):

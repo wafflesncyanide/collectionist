@@ -127,7 +127,7 @@ def test_hostile_text_is_read_quickly(text):
     transfer.match_choice(text, ["Paperback"])
     checklists.read(text)
     checklists.read("\n".join([text[:checklists.LONGEST_LINE]] * 600))   # the longest lines allowed, and as many as fit
-    assert time.monotonic() - start < 5
+    assert time.monotonic() - start < 2
 
 
 def test_numbers_too_big_for_the_database(ann):

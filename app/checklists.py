@@ -12,8 +12,9 @@ from fastapi import HTTPException
 from app import people
 
 MOST_LISTS, MOST_CARDS, MOST_TEXT, LONGEST_LINE = 200, 5000, 300_000, 500
-NUMBER = r"#?\s*([A-Za-z0-9/-]*\d[A-Za-z0-9/-]*|[A-Z]{1,5}-[A-Z]{1,4}(?![\w]))"
-ROOKIE = re.compile(r"[\s,(\[-]*\b(?:RC|rookie)\b[)\]]*\s*$", re.IGNORECASE)
+# "*+" never goes back to try a shorter match, which would be slow on long runs of the same thing.
+NUMBER = r"#?\s*([A-Za-z/-]*+\d[A-Za-z0-9/-]*+|[A-Z]{1,5}-[A-Z]{1,4}(?![\w]))"
+ROOKIE = re.compile(r"(?<![\s,(\[-])[\s,(\[-]*+\b(?:RC|rookie)\b[)\]]*\s*$", re.IGNORECASE)
 # The last comma or dash comes before the team, unless it's followed by the end of a name, such as "Jr."
 BEFORE_TEAM = re.compile(r"(?:\s*,\s*+|\s+[-–—]\s++)(?!(?:jr|sr|ii|iii|iv)\b\.?\s*(?:$|,|\s[-–—]\s))", re.IGNORECASE)
 

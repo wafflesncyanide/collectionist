@@ -1,11 +1,13 @@
 import io
 import json
 import time
+from types import SimpleNamespace
 
+import pytest
 from PIL import Image
 
 from conftest import add, new_collection, rows, titles
-from app import config
+from app import config, images
 
 
 def test_values_are_checked_and_kept(ann):
@@ -108,8 +110,8 @@ def test_photos_lose_their_location(ann):
     saved = sorted(config.IMAGE_DIR.iterdir())
     assert len(saved) == 4
     for file in saved:
-        image = Image.open(file)
-        assert not image.getexif() and "comment" not in image.info and image.format == "JPEG"
+        with Image.open(file) as image:
+            assert not image.getexif() and "comment" not in image.info and image.format == "JPEG"
     first, second = [r["id"] for r in rows("SELECT id FROM images ORDER BY position")]
     size = Image.open(io.BytesIO(ann.get(f"/images/{first}").content)).size
     assert size[1] == 2000 and size[0] < size[1]         # shrunk and turned upright
@@ -154,6 +156,28 @@ def test_pick_uses_the_filter_and_can_be_undone(ann):
     assert ann.get(f"/collections/{collection}/pick?q=nothing").status_code == 404
 
 
+def test_deleting_a_photo_that_is_being_shown(ann, monkeypatch):
+    """Windows refuses at first."""
+    item = add(ann, new_collection(ann)[0], title="A")
+    for _ in range(2):
+        ann.post(f"/items/{item}/photos", files=[("photos", ("a.jpg", photo()))], data={"kind": "front"})
+    real, tries = config.Path.unlink, []
+
+    def busy(file, missing_ok=False):
+        tries.append(file)
+        if len(tries) < 4 or stuck:
+            raise PermissionError("in use")
+        real(file, missing_ok=missing_ok)
+    monkeypatch.setattr(config.Path, "unlink", busy)
+    monkeypatch.setattr(images, "time", SimpleNamespace(sleep=lambda seconds: None))
+    monkeypatch.setattr(images, "os", SimpleNamespace(name="nt"))
+    stuck = False
+    assert ann.post("/images/1/delete").status_code == 303 and len(list(config.IMAGE_DIR.iterdir())) == 2
+    stuck = True
+    assert ann.post("/images/2/delete").status_code == 303 and rows("SELECT * FROM images") == []
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="Windows can't change its time zone for one program")
 def test_moments_show_the_local_day(monkeypatch):
     from app.pages import nice_date
     monkeypatch.setenv("TZ", "America/Chicago")

@@ -77,3 +77,13 @@ def titles(client, collection, query=""):
     page = client.get(f"/collections/{collection}?view=covers&{query}")
     assert page.status_code == 200
     return re.findall(r'<span class="cap"><b>(.*?)</b>', page.text)
+
+
+def pytest_terminal_summary(terminalreporter):
+    """On GitHub, shows what failed on the run's own page. The full log is only for people who are signed in."""
+    failed = [*terminalreporter.stats.get("failed", []), *terminalreporter.stats.get("error", [])]
+    if os.environ.get("GITHUB_ACTIONS") and failed:
+        lines = [f"{r.nodeid}\n{str(r.longrepr)[-500:]}" for r in failed]
+        for start in range(0, min(len(lines), 40), 5):   # it shows ten of these at most
+            text = "\n\n".join(lines[start:start + 5]).replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+            terminalreporter.write_line(f"::error title={len(failed)} failed ({start + 1} on)::{text}")
