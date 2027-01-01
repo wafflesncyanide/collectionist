@@ -1,7 +1,10 @@
 // Sends the camera's view to the app, one picture at a time, until it finds a barcode. Without a camera, the photo form is still there.
 const form = document.getElementById('scan'), live = document.getElementById('live'), video = document.getElementById('camera'), say = document.getElementById('say');
 const hint = say.textContent, canvas = document.createElement('canvas');
+const cameras = document.getElementById('cameras'), size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
 let stream, last = '', run = 0;
+let chosen = {};   // the camera picked on this device, if it has several
+try { chosen = JSON.parse(localStorage.getItem('camera')) || {}; } catch { }
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
@@ -19,16 +22,42 @@ function stop() {
   stream = null;
 }
 
+const open = which => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...which, ...size } });
+
+async function list(current) {   // browsers only give cameras' names once one has been allowed
+  const all = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput' && d.deviceId);
+  cameras.replaceChildren(...all.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId, false, d.deviceId === current)));
+  if (!current) cameras.selectedIndex = -1;
+  cameras.parentElement.hidden = all.length < 2;
+  return all;
+}
+
 async function start() {
   const mine = ++run;
-  let found;
+  let found, all;
   try {
-    found = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
-  } catch { return; }   // no camera, or it wasn't allowed
+    found = chosen.id && await open({ deviceId: { exact: chosen.id } }).catch(() => null);
+    found ||= await open({ facingMode: 'environment' });   // the back one, on a phone
+    all = await list(found.getVideoTracks()[0].getSettings().deviceId);
+    const renamed = all.find(d => d.label && d.label === chosen.label);   // browsers sometimes give a camera a new ID
+    if (renamed && renamed.deviceId !== cameras.value) {
+      found.getTracks().forEach(track => track.stop());
+      found = await open({ deviceId: { exact: renamed.deviceId } });
+      cameras.value = renamed.deviceId;
+    }
+  } catch {   // no camera, it wasn't allowed, or something else is using it
+    found?.getTracks().forEach(track => track.stop());
+    if (mine === run && (await list()).length > 1 && mine === run) {
+      live.hidden = false;
+      say.textContent = 'That camera didn\'t start. Choose another one, or take a photo below.';
+    }
+    return;
+  }
   if (mine !== run) { found.getTracks().forEach(track => track.stop()); return; }
   stream = found;
   video.srcObject = stream;
   live.hidden = false;
+  say.textContent = hint;
   await video.play().catch(() => {});
   for (let tries = 0; mine === run; tries++) {
     await wait(250);
@@ -56,5 +85,12 @@ async function start() {
 document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
 addEventListener('pagehide', stop);
 addEventListener('pageshow', event => { if (event.persisted) start(); });
+cameras.addEventListener('change', () => {
+  chosen = { id: cameras.value, label: cameras.selectedOptions[0].text };
+  try { localStorage.setItem('camera', JSON.stringify(chosen)); } catch { }
+  stop();
+  start();
+});
+navigator.mediaDevices?.addEventListener('devicechange', () => stream ? list(stream.getVideoTracks()[0].getSettings().deviceId) : document.hidden || start());   // one was plugged in
 form.addEventListener('change', () => form.requestSubmit());
 if (navigator.mediaDevices) start();

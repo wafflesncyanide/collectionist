@@ -67,7 +67,7 @@ def check_login(db, username, password):
     return None, "That username and password don't match."
 
 
-def _hash_token(token):
+def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -75,24 +75,38 @@ def start_session(db, response, user_id):
     token = secrets.token_urlsafe(32)
     db.execute("DELETE FROM sessions WHERE expires_at < datetime('now')")
     db.execute("INSERT INTO sessions VALUES (?, ?, datetime('now', ?))",
-               (_hash_token(token), user_id, f"+{config.SESSION_DAYS} days"))
+               (hash_token(token), user_id, f"+{config.SESSION_DAYS} days"))
     response.set_cookie(COOKIE, token, max_age=config.SESSION_DAYS * 86400,
                         httponly=True, secure=config.COOKIE_SECURE, samesite="lax")
 
 
 def end_session(db, request, response):
-    db.execute("DELETE FROM sessions WHERE token_hash = ?", (_hash_token(request.cookies.get(COOKIE, "")),))
+    db.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(request.cookies.get(COOKIE, "")),))
     response.delete_cookie(COOKIE)
 
 
+def sign_out_everywhere(db, user_id):
+    """Every browser, and every connected computer."""
+    db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    db.execute("DELETE FROM computers WHERE user_id = ?", (user_id,))
+
+
 def current_user(request: Request, db: DB):
+    if config.WINDOW_KEY:   # main.py has already checked that it's the app's own window asking
+        return db.execute("SELECT * FROM users WHERE role = 'admin' AND active ORDER BY id LIMIT 1").fetchone()
     user = db.execute(
         """SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id
            WHERE token_hash = ? AND expires_at > datetime('now') AND active""",
-        (_hash_token(request.cookies.get(COOKIE, "")),)).fetchone()
+        (hash_token(request.cookies.get(COOKIE, "")),)).fetchone()
     if not user:
         raise NotSignedIn
     return user
+
+
+def on_a_server():
+    """For pages about accounts and other people, which the desktop app doesn't have."""
+    if config.WINDOW_KEY:
+        raise HTTPException(404)
 
 
 def admin_user(user: Annotated[sqlite3.Row, Depends(current_user)]):

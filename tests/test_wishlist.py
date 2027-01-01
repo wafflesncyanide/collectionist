@@ -174,10 +174,10 @@ def test_the_wishlist_choice_is_kept_while_adding(ann):
 def test_older_shares_survive_the_update(tmp_path):
     connection = db.connect(tmp_path / "old.db")
     for file in db.MIGRATIONS[:11]:
-        connection.executescript(file.read_text())
+        connection.executescript(file.read_text("utf-8"))
     connection.executescript("""INSERT INTO users (id, username, display_name, password_hash, role) VALUES (1, 'a', 'A', '', 'member'), (2, 'b', 'B', '', 'member');
         INSERT INTO collections (id, owner_id, name) VALUES (5, 1, 'Books'); INSERT INTO items (collection_id, title) VALUES (5, 'One');
         INSERT INTO shares VALUES (5, 2, 'edit');""")
-    connection.executescript(db.MIGRATIONS[11].read_text())
+    connection.executescript(db.MIGRATIONS[11].read_text("utf-8"))
     assert [tuple(r) for r in connection.execute("SELECT * FROM shares")] == [(5, 2, "edit")]
     assert connection.execute("SELECT wanted FROM items").fetchone()[0] == 0

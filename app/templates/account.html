@@ -3,13 +3,21 @@
 {% block main %}
 <form class="card narrow" method="post" action="/account">
   <h1>Change your password</h1>
-  <p class="soft">You're signed in as {{ user.username }}. Changing your password signs you out on other devices.</p>
+  <p class="soft">You're signed in as {{ user.username }}. Changing your password signs you out on other devices{{ ' and disconnects your computers' if computers }}.</p>
   <input type="hidden" name="username" value="{{ user.username }}" autocomplete="username">
   <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
   <label>New password <small>At least 10 characters</small><input type="password" name="new" autocomplete="new-password" minlength="10" required></label>
   <label>New password again <input type="password" name="again" autocomplete="new-password" minlength="10" required></label>
   <button class="main">Change password</button>
 </form>
+{% if computers %}
+<section class="card narrow" id="computers">
+  <h2>Your computers</h2>
+  <p class="soft">These can read and change your own collections. Removing one doesn't delete anything that's already on it.</p>
+  <ul class="rows">{% for c in computers %}<li class="spread"><span>{{ c.name }}<br><span class="soft">Connected {{ c.created_at|nice_date }}{% if c.last_seen %}, last used {{ c.last_seen|nice_date }}{% endif %}</span></span>
+    <form method="post" action="/computers/{{ c.id }}/remove"><button class="btn" aria-label="Remove {{ c.name }}">Remove</button></form></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if tokens_on and user.role != 'child' %}
 <section class="card narrow" id="discogs">
   <h2>Your Discogs want list</h2>

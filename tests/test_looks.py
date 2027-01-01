@@ -103,7 +103,7 @@ def test_bottles_fill_and_keep_their_shape():
 def test_upgrading_moves_records_and_inks(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "old.db")
     old = sqlite3.connect(config.DB_FILE)
-    old.executescript(";".join(m.read_text() for m in db.MIGRATIONS[:8]) + """;
+    old.executescript(";".join(m.read_text("utf-8") for m in db.MIGRATIONS[:8]) + """;
         INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'admin');
         INSERT INTO collections (owner_id, name, cover_shape, look, lookup, pick_event) VALUES (1, 'Records', 'square', 'grid', 'discogs', 'played'),
             (1, 'On a shelf', 'square', 'shelf', 'discogs', 'played'), (1, 'Coasters', 'square', 'grid', NULL, 'picked'), (1, 'Inks', 'wide', 'grid', NULL, 'inked');
@@ -117,7 +117,7 @@ def test_upgrading_moves_records_and_inks(tmp_path, monkeypatch):
 def test_upgrading_sets_looks_and_adds_pen_colors(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "old.db")
     old = sqlite3.connect(config.DB_FILE)
-    old.executescript(";".join(m.read_text() for m in db.MIGRATIONS[:7]) + """;
+    old.executescript(";".join(m.read_text("utf-8") for m in db.MIGRATIONS[:7]) + """;
         INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'admin');
         INSERT INTO collections (owner_id, name, cover_shape, holds) VALUES (1, 'Books', 'portrait', NULL), (1, 'Records', 'square', NULL),
             (1, 'Cards', 'portrait', NULL), (1, 'Pens', 'wide', 'pens'), (1, 'More pens', 'wide', 'pens'), (1, 'Old pens', 'wide', 'pens');

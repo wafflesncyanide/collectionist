@@ -228,7 +228,7 @@ def test_cards_from_before_checklists_are_recognised(ann):
     cards, _ = new_collection(ann, "5-trading-cards")
     connection = db.connect()
     connection.execute("UPDATE fields SET lookup_key = NULL")
-    update = next(f for f in db.MIGRATIONS if f.name.startswith("016")).read_text()
+    update = next(f for f in db.MIGRATIONS if f.name.startswith("016")).read_text("utf-8")
     connection.execute(update[update.index("UPDATE fields"):])
     connection.commit()
     connection.close()

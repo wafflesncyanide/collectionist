@@ -66,5 +66,5 @@ def test_pens_and_inks_use_their_history(ann, chances):
     ann.post("/links/1/clean", data={"day": ago(15)})
     ann.post(f"/items/{full}/ink", data={"ink": moss, "day": ago(90)})      # still in there, so it's in use today
     ann.get(f"/collections/{pens}/pick")
-    assert chances[-2] == pytest.approx({heron: .5, rook: 1}, abs=.04)
-    assert chances[-1] == pytest.approx({dusk: .5, moss: .1, plum: 1}, abs=.04)
+    assert chances[-2] == pytest.approx({heron: .5, rook: 1}, abs=.06)   # the app counts days from midnight here, but "now" is in UTC
+    assert chances[-1] == pytest.approx({dusk: .5, moss: .1, plum: 1}, abs=.06)

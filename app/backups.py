@@ -2,8 +2,8 @@
 
 The app makes one every night by itself, at an hour set on the server or on the Settings page. manage.py has the commands, including restore.
 """
-import fcntl
 import logging
+import os
 import shutil
 import sqlite3
 import tarfile
@@ -13,14 +13,27 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from app import config, db
+from app import config, db, images, settings
 
 SPARE_BYTES = 1_000_000_000   # a backup must never fill the disk, which other apps share
 CHECK_SECONDS, RETRY_SECONDS = 60, 3600
 LATE = timedelta(hours=36)
+SYNC_COPIES = 5
 
 _log = logging.getLogger("uvicorn.error")
 last_failure = ""   # why the latest nightly backup failed, until one works
+
+
+if os.name == "nt":
+    import msvcrt
+
+    def _lock(file):
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+else:
+    import fcntl
+
+    def _lock(file):
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 class BackupFailed(Exception):
@@ -32,8 +45,8 @@ def _only_one():
     """The nightly backup, the button and the command can't run at the same time, even from different programs."""
     with open(config.DATA_DIR / "backup.lock", "w") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            _lock(lock)
+        except (BlockingIOError, PermissionError):   # what Linux and Windows say
             raise BackupFailed("Another backup is already running.") from None
         yield
 
@@ -63,6 +76,30 @@ def make(keep=None):
         raise BackupFailed(f"The backup couldn't be made: {error}") from error
 
 
+def _copy(target):
+    """Copies the live database, without anything that would let someone in. Returns the open copy."""
+    source, copy = db.connect(), sqlite3.connect(target)
+    source.backup(copy)
+    source.close()
+    copy.execute("DELETE FROM sessions")   # a backup shouldn't keep anyone signed in
+    copy.execute("DELETE FROM invites")    # or bring back links that have been used
+    copy.execute("DELETE FROM computers")  # or computers that have been removed
+    copy.commit()
+    copy.execute("PRAGMA journal_mode = DELETE")
+    return copy
+
+
+def before_sync():
+    """The desktop app keeps its last few databases from just before a sync changed something. Photos aren't in these."""
+    config.BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    unfinished = config.BACKUP_DIR / "before-sync.unfinished"
+    unfinished.unlink(missing_ok=True)
+    _copy(unfinished).close()
+    unfinished.rename(config.BACKUP_DIR / f"before-sync-{datetime.now():%Y%m%d-%H%M%S-%f}.db")
+    for old in sorted(config.BACKUP_DIR.glob("before-sync-*.db"), reverse=True)[SYNC_COPIES:]:
+        old.unlink()
+
+
 def _make(keep):
     needed = config.DB_FILE.stat().st_size * 2 + sum(f.stat().st_size for f in config.IMAGE_DIR.glob("*.jpg"))
     if shutil.disk_usage(config.BACKUP_DIR).free < needed + SPARE_BYTES:
@@ -71,13 +108,7 @@ def _make(keep):
     with tempfile.TemporaryDirectory(dir=config.BACKUP_DIR, prefix="unfinished-") as folder:
         copied, unfinished = Path(folder) / "collections.db", Path(folder) / "backup.tar"
         # Copying a live SQLite file can catch it mid-change. SQLite's own backup can't.
-        source, copy = db.connect(), sqlite3.connect(copied)
-        source.backup(copy)
-        source.close()
-        copy.execute("DELETE FROM sessions")   # a backup shouldn't keep anyone signed in
-        copy.execute("DELETE FROM invites")    # or bring back links that have been used
-        copy.commit()
-        copy.execute("PRAGMA journal_mode = DELETE")
+        copy = _copy(copied)
         names = [row[0] for row in copy.execute("SELECT name FROM images")]
         copy.close()
         missing = 0
@@ -92,7 +123,7 @@ def _make(keep):
         copied.unlink()
         if check(unfinished)["files"] != len(names) * 2 - missing:
             raise BackupFailed("The backup was missing some photos when it was checked.")
-        unfinished.rename(target)
+        unfinished.replace(target)
     for old in finished()[keep:]:   # only once the new one is known to be good
         old.unlink()
     return target, missing
@@ -128,7 +159,53 @@ def check(file):
         raise BackupFailed(f"That backup can't be read: {error}") from error
 
 
-# ---------- Every night ----------
+# ---------- Restoring ----------
+
+def forget_syncs(connection):
+    """For a database that has just gone back in time. Connected computers, or the server this one is connected to, then compare everything
+    again. Without this, whatever was deleted or changed since the backup would quietly be taken out again."""
+    connection.execute("UPDATE sync SET history = lower(hex(randomblob(16)))")
+    connection.execute("DELETE FROM agreed")
+    connection.execute("UPDATE server SET history = NULL, number = 0, waiting = '[]'")
+
+
+def restore_here(file):
+    """Puts a backup back while the app is open, which the desktop app can do because there's only one person. Makes a backup of how things are first."""
+    check(file)
+    with tempfile.TemporaryDirectory(dir=config.DATA_DIR, prefix="restoring-") as folder:
+        new = Path(folder)
+        with tarfile.open(file) as tar:
+            tar.extractall(new, filter="data")
+        if os.name != "nt":
+            os.chmod(new, 0o700)
+        make(config.BACKUP_KEEP + 1)   # one more than usual, so this can't push out the one being restored
+        live = db.connect()
+        before = {row[0] for row in live.execute("SELECT name FROM images")}
+        connected = [dict(row) for row in live.execute("SELECT * FROM server")]
+        for photo in (new / "images").glob("*.jpg"):   # first, so nothing is ever listed without its file. A photo never changes, so ones still here are the same
+            if not (config.IMAGE_DIR / photo.name).exists():
+                shutil.move(photo, config.IMAGE_DIR / photo.name)
+        old = sqlite3.connect(new / "collections.db")
+        try:
+            old.backup(live)   # all or nothing
+        finally:
+            old.close()
+            live.close()
+    db.migrate()
+    live = db.connect()
+    forget_syncs(live)
+    live.execute("DELETE FROM server")   # which server it's connected to now matters, not which one it was then
+    for row in connected:
+        row.update(history=None, number=0, waiting="[]")
+        live.execute(f"INSERT INTO server ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+    live.commit()
+    settings.load(live)
+    after = {row[0] for row in live.execute("SELECT name FROM images")}
+    live.close()
+    images.delete(before - after)
+
+
+# ---------- Every day ----------
 
 def is_due(now):
     """True if there's been no backup since the last time the clock passed BACKUP_HOUR."""
@@ -171,7 +248,9 @@ def problem():
     if config.BACKUP_HOUR is None:
         return ""
     if last_failure:
-        return f"Last night's backup failed. {last_failure}"
+        return f"{'The last' if config.WINDOW_KEY else 'Last night\'s'} backup failed. {last_failure}"
+    if config.WINDOW_KEY:   # it's only made when the app is open, so a gap is no surprise
+        return ""
     newest = next(iter(finished()), None)
     if newest and datetime.now() - made_at(newest) > LATE:
         return "There hasn't been a backup for over a day."

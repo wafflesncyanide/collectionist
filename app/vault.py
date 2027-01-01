@@ -25,8 +25,8 @@ def prepare():
         unfinished.unlink(missing_ok=True)
         with open(unfinished, "x", opener=lambda path, flags: os.open(path, flags, 0o600)) as new:   # nobody else can read it
             new.write(secrets.token_urlsafe(48))
-        unfinished.rename(file)
-    config.TOKEN_KEY = file.read_text().strip()
+        unfinished.replace(file)
+    config.TOKEN_KEY = file.read_text("utf-8").strip()
 
 
 def ready():

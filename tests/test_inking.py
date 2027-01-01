@@ -137,7 +137,7 @@ def test_the_setting_and_deleting(ann, desk):
 def test_upgrading_finds_pens_and_inks(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "old.db")
     old = sqlite3.connect(config.DB_FILE)
-    old.executescript(";".join(m.read_text() for m in db.MIGRATIONS[:6]) + """;
+    old.executescript(";".join(m.read_text("utf-8") for m in db.MIGRATIONS[:6]) + """;
         INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'admin');
         INSERT INTO collections (owner_id, name, pick_event) VALUES (1, 'My pens', 'picked'), (1, 'My inks', 'inked'), (1, 'Books', 'started');
         INSERT INTO fields (collection_id, label, type, options, position, required, hidden, role, pick_value, lookup_key) VALUES

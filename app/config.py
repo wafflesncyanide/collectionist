@@ -16,6 +16,12 @@ VERSION = "1.0.0"   # CHANGELOG.md says what's in each one
 WEBSITE = "https://github.com/wafflesncyanide/collectionist"
 USER_AGENT = f"Collectionist/{VERSION}" + (f" (+{WEBSITE})" if WEBSITE else "")   # how it introduces itself to lookup sites
 
+# Set by the desktop app. It can connect to a server, and nothing can connect to it.
+DESKTOP = os.environ.get("DESKTOP", "") == "1"
+# Filled in by the desktop app each time it opens (see desktop/service.py). Only its own window knows it, so other programs on the
+# computer can't get in. While it's set there's one person, no signing in, and none of the pages for running a server.
+WINDOW_KEY = ""
+
 # From discogs.com, Settings, Developers. Lookups are off without it.
 DISCOGS_TOKEN = os.environ.get("DISCOGS_TOKEN", "").strip()
 # A long random text that locks saved Discogs tokens. The app makes its own if this is empty (see vault.py).
@@ -35,5 +41,6 @@ SET_ON_SERVER = {name for name, found in (("DISCOGS_TOKEN", DISCOGS_TOKEN), ("BA
 SESSION_DAYS = 30
 MAX_UPLOAD_MB = 25      # for each photo
 MAX_REQUEST_MB = 300    # for everything sent at once, such as several photos
+MAX_SYNC_MB = 100        # of text, when a computer syncs
 MAX_SIGNED_OUT_KB = 100 # for the few forms that work without signing in
 PAGE_SIZE = 120

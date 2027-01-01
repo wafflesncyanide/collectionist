@@ -10,19 +10,20 @@
   {% elif not can_lock %}<p class="soft below">The server's <code>TOKEN_KEY</code> is too short to keep a token safely. Use 32 or more characters, or remove it and the app will make its own.</p>
   {% else %}
   <form class="new" method="post" action="/settings/discogs">
-    <p class="soft below">Sign in on <a href="https://www.discogs.com/settings/developers" rel="noopener" target="_blank">Discogs, under Settings, then Developers</a>, and choose Generate new token. Everyone here uses it to look things up, but nobody can see it.</p>
+    <p class="soft below">Sign in on <a href="https://www.discogs.com/settings/developers" rel="noopener" target="_blank">Discogs, under Settings, then Developers</a>, and choose Generate new token. {{ "It also shows your want list. It's kept on this computer, encrypted." if ALONE() else "Everyone here uses it to look things up, but nobody can see it." }}</p>
     <label>{{ "New Discogs token" if discogs_on else "Discogs token" }} <input type="password" name="token" autocomplete="off" required></label>
     <button class="main">{{ "Replace token" if discogs_on else "Save token" }}</button>
   </form>
   {% if discogs_on %}<form class="below" method="post" action="/settings/discogs/remove"><button class="btn">Remove token</button></form>{% endif %}
   {% endif %}
 </section>
-<section class="card" id="backups"><h2>Nightly backups</h2>
-  <p>Each has everyone's collections and photos, and is checked before it's kept. See them on the <a href="/backups">Backups</a> page.</p>
+<section class="card" id="backups"><h2>{{ "Daily backups" if ALONE() else "Nightly backups" }}</h2>
+  <p>{{ "One is made each day you use the app. Each has all your collections" if ALONE() else "Each has everyone's collections" }} and photos, and is checked before it's kept. See them on the <a href="/backups">Backups</a> page.</p>
   {% if "BACKUP_HOUR" in on_server and "BACKUP_KEEP" in on_server %}<p class="below">Every night at {{ hour }}:00, keeping the newest {{ keep }}.</p>{{ server("BACKUP_HOUR") }}
   {% else %}
   <form class="new" method="post" action="/settings/backups">
     {% if "BACKUP_HOUR" in on_server %}<p class="below">Every night at {{ hour }}:00.</p>{{ server("BACKUP_HOUR") }}<input type="hidden" name="hour" value="{{ hour }}">
+    {% elif ALONE() %}<label class="check"><input type="checkbox" name="hour" value="1"{% if hour is not none %} checked{% endif %}> Back up every day I use it</label>
     {% else %}<label>When <small>The server's clock says {{ now.strftime("%H:%M") }}. If that's wrong, set <code>TZ</code> on the server</small><select name="hour"><option value="">Never</option>{% for h in range(24) %}<option value="{{ h }}"{% if h == hour %} selected{% endif %}>{{ h }}:00</option>{% endfor %}</select></label>{% endif %}
     {% if "BACKUP_KEEP" in on_server %}<p class="below">Keeping the newest {{ keep }}.</p>{{ server("BACKUP_KEEP") }}<input type="hidden" name="keep" value="{{ keep }}">
     {% else %}<label>How many to keep <input type="number" name="keep" value="{{ keep }}" min="1" max="{{ most }}" required></label>{% endif %}

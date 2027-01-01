@@ -3,7 +3,7 @@
 {% block main %}
 <p class="back"><a href="/checklists">← Checklists</a></p>
 <h1>Checklist library</h1>
-<p class="soft">Load every set for a game at once, for everyone here to use. These lists come straight from the sources named below, so nobody here has read them. They're text only, with no pictures.</p>
+<p class="soft">Load every set for a game at once, {{ "without pasting anything" if ALONE() else "for everyone here to use" }}. These lists come straight from the sources named below{{ "" if ALONE() else ", so nobody here has read them" }}. They're text only, with no pictures.</p>
 {% for key, g in GAMES.items() %}{% set have = loaded[key] %}{% set running = job.game == key %}
 <section class="card"><h2>{{ g.name }}</h2><p>{{ g.covers }}</p>
   <p class="soft">From <a href="{{ g.site }}" rel="noopener" target="_blank">{{ g.source }}</a>, <a href="{{ g.license_link }}" rel="noopener" target="_blank">{{ g.license }}</a></p>

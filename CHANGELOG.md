@@ -1,5 +1,10 @@
 # What's new
 
+## Not released yet
+
+- Groundwork for a desktop app that can sync: permanent IDs, connecting a computer to your account, syncing both ways, photos included, choosing what to keep when both sides changed the same thing, and combining collections or items made separately on both. The app has its own window, and can be built for Linux, but there's no download yet
+- When scanning with more than one camera, you can choose which to use, and it's remembered
+
 ## 1.0.0
 
 The first public version.

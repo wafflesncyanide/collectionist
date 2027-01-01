@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Are these the same?{% endblock %}
+{% block main %}
+<h1>Are these the same?</h1>
+{% if ask.kind == "collections" %}
+<p class="soft">You made these on this computer, and there's something like them on the server. Combining puts everything in one collection, on both. It uses the server's name and settings, and keeps the fields and items from each. Next, you'll be asked about any item that's in both.</p>
+{% else %}
+<p class="soft">These are on this computer and on the server. If it's the same one, they become one item with the details, photos and history of both. If both have a looked-up cover for the same edition, the server's is kept. Anything else that differs waits for your decision afterward.{% if ask.shown|length > asked|length %} Here are the first {{ asked|length }} of {{ ask.shown|length }}. The rest come after these.{% endif %}</p>
+{% endif %}
+<form method="post" action="/server/matches" class="decisions">
+  {% if ask.kind == "items" and asked|length > 1 %}<div class="acts" id="all" hidden><span>Choose for all of them:</span>
+    <button type="button" class="btn" data-all="same">The same one</button></div>{% endif %}
+  {% for m in asked %}
+  <fieldset class="card">
+    <legend>{{ m.name }}</legend>
+    {% if ask.kind == "collections" %}<p class="soft">{{ m["items"] }} {{ "item" if m["items"] == 1 else "items" }} on this computer</p>
+    {% else %}<p class="soft">In {{ m.home }}. Added {{ m.added|nice_date }} on this computer, and {{ m.added_there|nice_date }} on the server.{% if m.differ %} These differ: {{ m.differ|join(", ") }}.{% endif %}</p>{% endif %}
+    <div class="sides">
+      {% for o in m.options %}<label class="side"><input type="radio" name="same/{{ m.uid }}" value="{{ o.uid }}" required><span>
+        {%- if ask.kind == "collections" %}<b>Combine with {{ o.name }}</b><small>{{ o["items"] }} {{ "item" if o["items"] == 1 else "items" }} on the server</small>
+        {%- else %}<b>The same one</b><small>Combine them</small>{% endif %}</span></label>{% endfor %}
+      <label class="side"><input type="radio" name="same/{{ m.uid }}" value="" required><span>
+        {%- if ask.kind == "collections" %}<b>Keep it separate</b><small>You'll have both, here and on the server</small>{% else %}<b>Two different ones</b><small>Keep both</small>{% endif %}</span></label>
+    </div>
+  </fieldset>{% endfor %}
+  <div class="acts"><button class="main">Save and sync</button></div>
+</form>
+<script src="/static/decisions.js" defer></script>
+{% endblock %}

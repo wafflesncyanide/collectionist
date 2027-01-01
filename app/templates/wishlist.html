@@ -13,7 +13,7 @@
     {% if not mine and collection.lookup == "discogs" and collection.wants_name %}<a class="btn" href="https://www.discogs.com/wantlist?user={{ collection.wants_name|urlencode }}" rel="noopener" target="_blank">{{ collection.owner_name }}'s want list on Discogs</a>{% endif %}
     {% if collection.can_edit %}<a class="main" href="{{ add }}">Add to wishlist</a>{% endif %}</div>
 </div>
-<p class="soft">{% if mine %}Anyone you share this with can secretly mark what they're getting you, so nobody buys it twice. You won't see those marks here or anywhere else.
+<p class="soft">{% if ALONE() %}Things you'd like to have. {% elif mine %}Anyone you share this with can secretly mark what they're getting you, so nobody buys it twice. You won't see those marks here or anywhere else.
   {%- else %}Mark what you're getting, so nobody else buys it too. {{ collection.owner_name }} can't see these marks.{% endif %}</p>
 {% if items %}<ul class="wishes">
 {% for i in items %}<li class="card" id="item-{{ i.id }}">{{ item_cover(i, collection, subtitle, color) }}

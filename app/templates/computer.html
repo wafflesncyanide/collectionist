@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Connect a computer{% endblock %}
+{% block main %}
+<section class="card narrow">
+  {% if done and done.user_id == user.id %}
+  <h1>{{ done.name }} is connected</h1>
+  <p>Go back to Collectionist on that computer. You can remove it any time on <a href="/account#computers">your account page</a>.</p>
+  {% elif done %}
+  <h1>Already connected</h1>
+  <p>This computer is connected to someone else's account here. Disconnect it in the desktop app first.</p>
+  {% else %}
+  <h1>Connect {{ name }}?</h1>
+  <p>That computer should be showing this code:</p>
+  <p class="code">{{ code }}</p>
+  <p>It will be able to read and change everything in your own collections, as {{ user.display_name }}.</p>
+  <p class="alert" role="note">Only approve this if you just asked for it in Collectionist on your own computer, and the codes match. If someone sent you this link, close this page.</p>
+  <form method="post" action="/computers">
+    <input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="name" value="{{ name }}">
+    <div class="acts"><button class="btn main">Approve</button><a class="btn" href="/">Cancel</a></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

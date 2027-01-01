@@ -1,17 +1,20 @@
 """Starts the app and puts the pieces together."""
+import mimetypes
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from fastapi import FastAPI, Request
-from fastapi.responses import PlainTextResponse
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from app import db, pages, settings, vault
-from app.auth import NotSignedIn
+from app import config, db, pages, settings, vault
+from app.auth import NotSignedIn, on_a_server
 from app.backups import schedule as nightly_backups
-from app.routes import backups, bookcovers, checklists, collections, family, inking, items, library, login, lookup, people, pick, settings as settings_page, sharing, shelves, stacks, transfer, users, wishlist
+from app.computers import SYNC
+from app.routes import backups, bookcovers, checklists, collections, computers, family, inking, items, library, login, lookup, people, pick, server, settings as settings_page, sharing, shelves, stacks, transfer, users, wishlist
 
 
 @asynccontextmanager
@@ -26,14 +29,20 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+for ending, kind in ((".js", "text/javascript"), (".css", "text/css"), (".svg", "image/svg+xml")):   # Windows may have others set, and browsers then refuse them
+    mimetypes.add_type(kind, ending)
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
-for part in (login, users, collections, lookup, items, pick, shelves, transfer, bookcovers, inking, sharing, wishlist, people, family, checklists, library, stacks, backups, settings_page):
+for part in (collections, lookup, items, pick, shelves, transfer, bookcovers, inking, wishlist, checklists, library, stacks, backups, settings_page, server):
     app.include_router(part.router)
+for part in (login, users, sharing, people, family, computers):
+    app.include_router(part.router, dependencies=[Depends(on_a_server)])
 
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    """Refuses changes sent from other websites, and adds safety headers to every reply."""
+    """Refuses changes sent from other websites, and adds safety headers to every reply. In the desktop app, only its own window gets in at all."""
+    if config.WINDOW_KEY and not secrets.compare_digest(request.headers.get("x-window-key", "").encode(), config.WINDOW_KEY.encode()):
+        return PlainTextResponse("This only opens in the Collectionist app.", status_code=403)
     if request.method not in ("GET", "HEAD"):
         origin = request.headers.get("origin", "")
         if urlsplit(origin).netloc != request.headers.get("host"):
@@ -60,6 +69,8 @@ def ask_to_sign_in(request: Request, error):
 
 @app.exception_handler(HTTPException)
 def show_error(request: Request, error):
+    if request.url.path.startswith("/sync/"):   # the desktop app is asking, not a person
+        return JSONResponse({"app": "collectionist", "sync": SYNC, "problem": error.detail}, status_code=error.status_code)
     message = {403: "You can't do that", 404: "Nothing here", 410: "This link doesn't work any more"}.get(error.status_code, "That didn't work")
     detail = "It may have been deleted, or it isn't shared with you." if error.status_code == 404 else error.detail
     return pages.render(request, "error.html", status=error.status_code, message=message, detail=detail)

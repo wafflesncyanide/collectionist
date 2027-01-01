@@ -16,7 +16,7 @@
   </div><button class="main">Save</button>
 </form>
 
-<section class="card" id="sharing"><h2>Sharing</h2>
+{% if not ALONE() %}<section class="card" id="sharing"><h2>Sharing</h2>
   <p class="soft">{% if not shared_with %}Only you can see {{ collection.name }}. {% endif %}Wishlist only shows what you want, not what you own. People who can view see both, without prices. People who can edit also add, change and delete items. Only you can change these settings.</p>
   {% if shared_with %}<ul class="rows">{% for p in shared_with %}
     <li class="spread"><span><b>{{ p.display_name }}</b> <span class="soft">{{ p.username }}{% if not p.active %}, account turned off{% endif %}</span></span>
@@ -36,7 +36,7 @@
     <label>Link to your want list on Discogs <small>Your Discogs username. Leave it blank for no link.</small><input name="name" value="{{ collection.wants_name or '' }}" maxlength="60" autocapitalize="none" autocomplete="off"></label>
     <button class="btn">Save</button></form>
     <p class="soft below">Everyone you share {{ collection.name }} with sees the link. It only works for them if your want list is public in your Discogs settings.</p>{% endif %}
-</section>
+</section>{% endif %}
 
 <section class="card" id="fields">
   <h2>Fields</h2>

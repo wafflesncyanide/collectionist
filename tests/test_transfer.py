@@ -206,7 +206,7 @@ def test_typed_html_is_shown_as_text(ann):
 def test_updating_keeps_what_is_there(tmp_path):
     config.DB_FILE = tmp_path / "old.db"   # put back by the `fresh` fixture
     old = db.connect()
-    old.executescript(";".join(m.read_text() for m in db.MIGRATIONS[:5]) + """;
+    old.executescript(";".join(m.read_text("utf-8") for m in db.MIGRATIONS[:5]) + """;
         INSERT INTO users (id, username, display_name, password_hash, role) VALUES (1, 'a', 'A', 'x', 'admin');
         INSERT INTO collections (id, owner_id, name) VALUES (1, 1, 'Books');
         INSERT INTO items (id, collection_id, title) VALUES (1, 1, 'Kept');

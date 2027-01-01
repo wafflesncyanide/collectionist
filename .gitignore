@@ -6,3 +6,5 @@ __pycache__/
 *.sqlite3*
 /public/
 .env
+/build/
+/dist/

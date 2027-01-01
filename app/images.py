@@ -1,8 +1,10 @@
 """Saves uploaded photos: checks them, turns them upright, and removes hidden details such as GPS."""
 import io
+import re
 import secrets
 import shutil
 import threading
+import time
 
 import pillow_heif
 from PIL import Image, ImageOps
@@ -22,8 +24,8 @@ class BadImage(Exception):
     pass
 
 
-def path(name, small=False):
-    return config.IMAGE_DIR / f"{name}{'_small' if small else ''}.jpg"
+def path(name, small=False, folder=None):
+    return (folder or config.IMAGE_DIR) / f"{name}{'_small' if small else ''}.jpg"
 
 
 def opened(data, kind="RGB"):
@@ -66,6 +68,61 @@ def save(data):
     flat.thumbnail((480, 480))
     flat.save(path(name, small=True), quality=82, icc_profile=profile)
     return name
+
+
+# ---------- Photos that come from another computer, which already have a name ----------
+
+NAME = re.compile(r"[0-9a-f]{32}")
+KEEP_SECONDS = 24 * 3600
+
+
+def incoming(user_id):
+    """Where someone's photos wait until the rest of the sync is saved. If it's cut off, they're still there next time."""
+    return config.DATA_DIR / "incoming" / str(int(user_id))
+
+
+def receive(name, data, folder):
+    """Checks a photo made by `save` on another computer and keeps it just as it is, so both sides have the same one."""
+    if shutil.disk_usage(config.DATA_DIR).free < SPARE_BYTES:
+        raise BadImage("There's almost no space left, so photos can't be added.")
+    if not NAME.fullmatch(name) or len(data) > config.MAX_UPLOAD_MB * 1024 * 1024:
+        raise BadImage("One of the photos can't be synced.")
+    try:
+        with _one:
+            picture = Image.open(io.BytesIO(data), formats=("JPEG",))
+            if max(picture.size) > 2000 or len(picture.getexif()):   # `save` never makes one like that
+                raise BadImage("One of the photos can't be synced.")
+            picture.load()
+            profile = picture.info.get("icc_profile")
+            picture = picture.convert("RGB")
+    except (OSError, ValueError, SyntaxError, EOFError, Image.DecompressionBombError):
+        raise BadImage("One of the photos is damaged, so it can't be synced.") from None
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.iterdir():   # left by a sync that never finished
+        if time.time() - old.stat().st_mtime > KEEP_SECONDS:
+            old.unlink(missing_ok=True)
+    picture.thumbnail((480, 480))
+    picture.save(path(name, True, folder), quality=82, icc_profile=profile)
+    unfinished = folder / f"{name}.unfinished"
+    unfinished.write_bytes(data)
+    unfinished.replace(path(name, folder=folder))   # last, so if it's there, it's complete
+
+
+def is_here(name, folder):
+    """Whether a photo is already saved, or waiting. One that's waiting counts as new again, so it isn't cleared away before it's used."""
+    if path(name, folder=folder).exists():
+        for small in (True, False):
+            path(name, small, folder).touch()
+        return True
+    return path(name).exists()
+
+
+def place(names, folder):
+    """Moves photos from waiting to where they're shown from."""
+    for name in names:
+        for small in (True, False):
+            if path(name, small, folder).exists() and not path(name, small).exists():   # never replaces a photo
+                path(name, small, folder).rename(path(name, small))
 
 
 def delete(names):

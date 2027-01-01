@@ -43,7 +43,7 @@ def lookup(request: Request, db: DB, user: User, collection_id: int, q: str = ""
             if isbn:
                 q, by, results = "", "", None   # ask for the title next
     elif not source.ready():
-        problem = "Discogs isn't set up yet. An admin can add a token in Settings."
+        problem = "Discogs isn't set up yet. " + ("Add your token in Settings." if config.WINDOW_KEY else "An admin can add a token in Settings.")
     return render(request, "lookup.html", db, user, collection=collection, source=source, q=q, by=by, isbn=isbn, all=all,
                   results=results, problem=problem, wanted=wanted, owned=owned_releases(db, collection_id))
 

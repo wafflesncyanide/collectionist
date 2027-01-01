@@ -172,12 +172,12 @@ def test_the_server_wins(ann, key, accepted, monkeypatch):
 def test_the_app_makes_its_own_key():
     vault.prepare()
     file, first = config.DATA_DIR / "token.key", config.TOKEN_KEY
-    assert vault.ready() and file.stat().st_mode & 0o777 == 0o600
+    assert vault.ready() and (os.name == "nt" or file.stat().st_mode & 0o777 == 0o600)
     restart()
     assert config.TOKEN_KEY == first
     config.TOKEN_KEY = "k" * 40   # one from the server is used instead
     vault.prepare()
-    assert config.TOKEN_KEY == "k" * 40 and file.read_text() == first
+    assert config.TOKEN_KEY == "k" * 40 and file.read_text("utf-8") == first
 
 
 def test_backups_leave_the_key_out_and_a_new_key_is_survivable(ann, key, accepted):
@@ -216,7 +216,7 @@ def test_the_about_page(ben, monkeypatch):
     assert config.VERSION in page and "Affero" in page and "Trading Card Dex" in page and "Get the code" not in page
     monkeypatch.setattr(config, "WEBSITE", "https://example.com/app")
     assert "https://example.com/app" in ben.get("/about").text and browser().get("/about").status_code == 303
-    assert f"## {config.VERSION}\n" in (config.Path(__file__).parent.parent / "CHANGELOG.md").read_text()
+    assert f"## {config.VERSION}\n" in (config.Path(__file__).parent.parent / "CHANGELOG.md").read_text("utf-8")
 
 
 def test_covers_work_without_setting_a_contact():

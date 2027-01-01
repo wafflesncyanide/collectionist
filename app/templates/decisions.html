@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Needs your decision{% endblock %}
+{% macro shown(value) %}{% if value.photos %}<span class="thumbs">{% for uid in value.photos if uid in photo_ids %}<img src="/images/{{ photo_ids[uid] }}?size=small" alt="Photo {{ loop.index }}" loading="lazy">{% endfor %}</span>
+  {%- elif value.list %}<span class="lines">{% for line in value.list[:12] %}<span>{{ line }}</span>{% endfor %}{% if value.list|length > 12 %}<span class="soft">and {{ value.list|length - 12 }} more</span>{% endif %}</span>
+  {%- else %}<span class="notes">{% if value.color %}<span class="dot" style="background:{{ value.color }}"></span>{% endif %}{{ value.text }}</span>{% endif %}{% endmacro %}
+{% block main %}
+<h1>Needs your decision</h1>
+{% if not decisions %}
+<p>Nothing is waiting. Everything else syncs by itself when you choose <a href="/server">Sync now</a>.</p>
+{% else %}
+<p class="soft">{{ "This was" if total == 1 else "These were" }} changed differently on this computer and on the server. Each side keeps its own until you choose.{% if total > decisions|length %} Here are the first {{ decisions|length }} of {{ total }}. The rest come after these.{% endif %}</p>
+<form method="post" action="/server/decisions" class="decisions">
+  {% set deletions = decisions|selectattr("key", "equalto", "deleted")|list|length %}
+  {% if decisions|length - deletions > 1 %}<div class="acts" id="all" hidden><span>Choose for all of them{% if deletions %}, except what was deleted{% endif %}:</span>
+    <button type="button" class="btn" data-all="mine">This computer</button><button type="button" class="btn" data-all="theirs">Server</button></div>{% endif %}
+  {% for d in decisions %}{% set id = d.uid ~ "/" ~ d.key %}
+  <fieldset class="card"{% if d.key == "deleted" %} data-deleted{% endif %}>
+    <legend>{{ d.name }}{% if d.label and d.label != d.name %}: {{ d.label }}{% endif %}</legend>
+    <p class="soft">{{ {"item": "Item", "shelf": "Shelf", "field": "Field", "collection": "Collection"}[d.kind] }}{% if d.home %} in {{ d.home }}{% endif %}</p>
+    <input type="hidden" name="seen/{{ id }}" value="{{ d.seen }}">
+    {% if d.key == "deleted" %}
+    <p>{% if d.here %}It was deleted on the server, but changed or used on this computer since.{% else %}It was deleted on this computer, but changed or used on the server since.{% endif %} {{ d.extra }}</p>
+    <div class="sides">
+      <label class="side"><input type="radio" name="pick/{{ id }}" value="{{ 'mine' if d.here else 'theirs' }}"><span><b>Keep it</b><small>It comes back {{ "on the server" if d.here else "on this computer" }}</small></span></label>
+      <label class="side"><input type="radio" name="pick/{{ id }}" value="{{ 'theirs' if d.here else 'mine' }}"><span><b>Delete it</b><small>It goes from {{ "this computer" if d.here else "the server" }} too{% if d.kind == "collection" %}, with everything in it{% endif %}</small></span></label>
+    </div>
+    {% else %}
+    <div class="sides">
+      <label class="side"><input type="radio" name="pick/{{ id }}" value="mine"><span><b>This computer</b>{{ shown(d.mine) }}</span></label>
+      <label class="side"><input type="radio" name="pick/{{ id }}" value="theirs"><span><b>Server</b>{{ shown(d.theirs) }}</span></label>
+      {% if d.together is not none %}<div class="side"><input type="radio" name="pick/{{ id }}" value="written" id="w{{ loop.index }}"><span><label for="w{{ loop.index }}"><b>Edit them together</b></label>
+        <textarea name="text/{{ id }}" rows="5" maxlength="20000" aria-label="Both notes, to edit">{{ d.together }}</textarea></span></div>{% endif %}
+    </div>
+    {% if d.key == "ink" %}<p class="soft below">The other ink stays in the pen's history, as already cleaned out.</p>{% endif %}
+    {% endif %}
+  </fieldset>{% endfor %}
+  <div class="acts"><button class="main">Save and sync</button><span class="soft">Anything you don't choose goes on waiting.</span></div>
+</form>
+<script src="/static/decisions.js" defer></script>
+{% endif %}
+{% endblock %}

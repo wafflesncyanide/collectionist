@@ -5,7 +5,7 @@
 <h1>Want list</h1>
 {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
 {% if not linked %}
-<p>To see your Discogs want list here, save your own Discogs token in <a href="/account">your account</a>.</p>
+<p>To see your Discogs want list here, save your own Discogs token in <a href="{{ "/settings" if ALONE() else "/account" }}">{{ "Settings" if ALONE() else "your account" }}</a>.</p>
 {% elif wants %}
 <p class="soft">{{ wants.total }} {{ "record" if wants.total == 1 else "records" }} on {{ linked }}'s list. Choose one you've bought to add it to {{ collection.name }}. To change the list itself, use Discogs. Changes there can take five minutes to show here.</p>
 {% if not wants.records %}<p>{{ "Nothing on this page." if wants.total else "Your want list is empty." }}</p>{% endif %}

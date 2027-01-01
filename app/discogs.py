@@ -54,7 +54,7 @@ def _fetch(url, token):
 def _get(path, own_token="", **params):
     """Uses the server's token, or someone's own for things only they may see."""
     if not own_token and not ready():
-        raise LookupFailed("Discogs isn't set up yet. An admin can add a token in Settings.")
+        raise LookupFailed("Discogs isn't set up yet. An admin can add a token in Settings." if not config.WINDOW_KEY else "Discogs isn't set up yet. Add your token in Settings.")
     token = own_token or config.DISCOGS_TOKEN
     url = f"{API}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
     key, now = (token, url), time.monotonic()
@@ -71,7 +71,7 @@ def _get(path, own_token="", **params):
             raise ValueError
     except urllib.error.HTTPError as error:
         raise LookupFailed({401: "Discogs didn't accept your token. Generate a new one there and save that instead." if own_token
-                                 else "Discogs didn't accept the token. An admin can check it in Settings.",
+                                 else "Discogs didn't accept the token. " + ("Check it in Settings." if config.WINDOW_KEY else "An admin can check it in Settings."),
                             404: "Discogs couldn't find that list." if own_token else "Discogs doesn't have that release.",
                             429: "Discogs is limiting searches. Try again in a minute."}
                            .get(error.code, f"Discogs had a problem (error {error.code}). Try again later.")) from None

@@ -75,6 +75,10 @@ def restore(file):
         shutil.move(new / "collections.db", config.DB_FILE)
         shutil.move(new / "images", config.IMAGE_DIR)
     db.migrate()
+    connection = db.connect()   # tells desktop apps to compare everything again, as the change numbers have gone back in time
+    backups.forget_syncs(connection)
+    connection.commit()
+    connection.close()
     print(f"Restored {file}. The previous data is in {aside}. Delete it once you're happy.")
 
 

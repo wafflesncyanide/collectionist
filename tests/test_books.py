@@ -149,7 +149,7 @@ def test_open_library_redirects_are_allowed():
 def test_upgrading_turns_it_on_and_keeps_records(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "old.db")
     old = sqlite3.connect(config.DB_FILE)
-    old.executescript(";".join(m.read_text() for m in db.MIGRATIONS[:3]) + """;
+    old.executescript(";".join(m.read_text("utf-8") for m in db.MIGRATIONS[:3]) + """;
         INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'admin');
         INSERT INTO collections (owner_id, name, title_label, lookup) VALUES (1, 'Vinyl', 'Album', 'discogs'), (1, 'Books', 'Title', NULL), (1, 'Pens', 'Name', NULL);
         INSERT INTO fields (collection_id, label, type, position, lookup_key) VALUES (1, 'Genre', 'text', 1, 'style'), (2, 'Author', 'text', 1, NULL),

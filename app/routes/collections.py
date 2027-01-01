@@ -11,7 +11,7 @@ from app.pages import Form, go, render
 from app.routes.lookup import SOURCES
 
 router = APIRouter()
-STARTERS = {f.stem: json.loads(f.read_text()) for f in sorted((Path(__file__).parent.parent / "starters").glob("*.json"))}
+STARTERS = {f.stem: json.loads(f.read_text("utf-8")) for f in sorted((Path(__file__).parent.parent / "starters").glob("*.json"))}
 SHAPES = {"portrait": "Tall, like a book", "square": "Square, like a record", "wide": "Wide, like a swatch"}
 LOOKS = {"shelf": "Bookshelf", "grid": "Plain grid", "tray": "Pen tray", "binder": "Card binder", "crate": "Record crate", "bottles": "Ink bottles"}
 VIEWS = {"tray": "Tray", "binder": "Binder", "crate": "Crate", "bottles": "Bottles"}   # looks that aren't covers, so they get their own button
@@ -216,8 +216,5 @@ def delete_field(db: DB, user: User, field_id: int):
     field = permissions.field(db, user, field_id)
     if not field["hidden"]:
         raise HTTPException(409, "Hide the field first. Then you can delete it and its values.")
-    db.execute(f"UPDATE items SET custom = json_remove(custom, '$.\"{int(field_id)}\"') WHERE collection_id = ?",
-               (field["collection_id"],))
-    db.execute("DELETE FROM fields WHERE id = ?", (field_id,))
-    shelves.forget_field(db, field["collection_id"], field_id)
+    shelves.delete_field(db, field)
     return go(f"/collections/{field['collection_id']}/settings#fields")

@@ -3,7 +3,7 @@ import re
 
 from fastapi import APIRouter, Request
 
-from app import auth, discogs, vault
+from app import auth, computers, discogs, vault
 from app.auth import Adult, User
 from app.db import DB
 from app.facts import LookupFailed
@@ -45,7 +45,7 @@ def logout(request: Request, db: DB):
 
 def account_page(request, db, user, **values):
     linked = db.execute("SELECT username FROM discogs_accounts WHERE user_id = ?", (user["id"],)).fetchone()
-    return render(request, "account.html", db, user, linked=linked and linked["username"], tokens_on=vault.ready(), **values)
+    return render(request, "account.html", db, user, linked=linked and linked["username"], tokens_on=vault.ready(), computers=computers.of(db, user["id"]), **values)
 
 
 @router.get("/account")
@@ -87,7 +87,7 @@ def change_password(request: Request, db: DB, user: User, form: Form):
     if error:
         return account_page(request, db, user, status=422, error=error)
     db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (auth.hash_password(new), user["id"]))
-    db.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))   # signs out other devices
+    auth.sign_out_everywhere(db, user["id"])
     response = account_page(request, db, user, saved=True)
     auth.start_session(db, response, user["id"])
     return response

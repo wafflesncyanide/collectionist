@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Your server{% endblock %}
+{% block main %}
+<section class="card narrow">
+  {% if not server %}
+  <h1>Connect to a server</h1>
+  <p class="soft">This is optional. Collectionist works fully on this computer without one.</p>
+  <form method="post" action="/server">
+    <label>Server address <small>What your browser shows when you open Collectionist there</small><input name="address" value="{{ typed.address if typed }}" placeholder="https://collectionist.example.com" autocapitalize="none" autocomplete="off" spellcheck="false" required></label>
+    <label>This computer's name <small>So you can tell your computers apart</small><input name="name" value="{{ typed.name if typed else usual_name }}" maxlength="60" autocomplete="off" required></label>
+    <button class="main">Continue</button>
+  </form>
+  {% else %}
+  {% if server.connected_at %}
+  <h1>Connected</h1>
+  <p>This computer is connected to <a href="{{ server.address }}" rel="noopener" target="_blank">{{ server.address }}</a> as <b>{{ server.person }}</b>, since {{ server.connected_at|nice_date }}.</p>
+  <p>{% if server.synced_at %}Last synced {{ server.synced_at|nice_date }}.{% else %}Syncing adds the collections on this computer to your account there, and the ones there to this computer.{% endif %}</p>
+  {% if waiting %}<p><b>Needs your decision:</b></p>
+  <ul class="plain">{% for name in waiting[:50] %}<li>{{ name }}</li>{% endfor %}{% if waiting|length > 50 %}<li>and {{ waiting|length - 50 }} more</li>{% endif %}</ul>
+  <p class="soft">These were changed differently in both places. Each side keeps its own until you choose. Everything else is synced.</p>
+  {% if not working %}<div class="acts below"><a class="btn main" href="/server/decisions">Decide now</a></div>{% endif %}{% endif %}
+  {% if asks %}<p><b>Some things may be the same on this computer and on the server.</b> Nothing syncs until you've said whether they are.</p>
+  <div class="acts below"><a class="btn main" href="/server/matches">Choose now</a></div>
+  {% elif working %}
+  <p role="status"><b>Syncing{% if working.photos %}: {{ working.sent }} of {{ working.photos }} photos{% endif %}.</b> You can carry on using the app.</p>
+  {% if working.photos %}<progress max="{{ working.photos }}" value="{{ working.sent }}" aria-label="Photos"></progress>{% endif %}
+  <script src="/static/server.js" defer></script>
+  {% else %}
+  <form method="post" action="/server/sync"><div class="acts below"><button class="btn{{ ' main' if not waiting }}">Sync now</button></div></form>{% endif %}
+  {% else %}
+  <h1>Approve this computer</h1>
+  {% if code %}
+  <p>Open the server, sign in, and check that it shows this code:</p>
+  <p class="code">{{ code }}</p>
+  <div class="acts"><a class="btn main" href="{{ link }}" rel="noopener" target="_blank">Open the server</a></div>
+  <p class="soft below">Waiting for your approval. This page checks every few seconds.</p>
+  {% if not error %}<script src="/static/server.js" defer></script>{% endif %}
+  {% endif %}
+  {% endif %}
+  {% if server.address.startswith("http://") %}<p class="alert" role="note">This address isn't encrypted, so others on the same network could read what's sent. Use an https:// address if the server has one.</p>{% endif %}
+  <div class="acts below">
+    {% if not server.connected_at %}<form method="post" action="/server/check" id="check"><button class="btn">Check now</button></form>{% endif %}
+    {% if not server.connected_at %}<form method="post" action="/server/disconnect"><button class="btn">Cancel</button></form>
+    {% elif not working %}<details class="confirm"><summary>Disconnect</summary><form method="post" action="/server/disconnect">
+      <p>Everything stays on this computer and on the server, but changes stop going between them. {% if waiting %}What was changed differently stays different. {% endif %}If you connect again later, things you've deleted on one side in the meantime will come back.</p>
+      <button class="danger">Disconnect</button></form></details>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

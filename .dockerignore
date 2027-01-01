@@ -4,6 +4,7 @@ data
 logs
 mockup
 docs
+desktop
 tests
 *.sqlite3*
 public

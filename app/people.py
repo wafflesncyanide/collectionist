@@ -8,6 +8,8 @@ import hashlib
 import json
 import secrets
 
+from app import auth
+
 LINK_DAYS = 7
 MOST_LINKS = 20   # waiting at once, for each person
 
@@ -77,7 +79,7 @@ def turn(db, user_id, on):
     """Turns an account on or off. Turning it off signs them out, and keeps everything they've added."""
     db.execute("UPDATE users SET active = ? WHERE id = ?", (on, user_id))
     if not on:
-        db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        auth.sign_out_everywhere(db, user_id)
         forget_gifts(db, user_id)
 
 

@@ -51,7 +51,7 @@ def migrate():
         raise RuntimeError("This database was made by a newer version of the app.")
     for number, file in enumerate(MIGRATIONS[done:], start=done + 1):
         try:
-            db.executescript(f"BEGIN; {file.read_text()}; PRAGMA user_version = {number}; COMMIT;")
+            db.executescript(f"BEGIN; {file.read_text("utf-8")}; PRAGMA user_version = {number}; COMMIT;")
         except sqlite3.Error:
             db.rollback()
             raise

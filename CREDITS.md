@@ -12,7 +12,12 @@ Collectionist is under the [GNU Affero General Public License, version 3](LICENS
 | python-multipart, zxing-cpp, OpenTelemetry API | Apache 2.0 |
 | cryptography | Apache 2.0 or BSD |
 | Pillow | MIT-CMU |
+| Qt and PySide6, in the desktop app only | LGPL 3, and the web engine includes Chromium, which is BSD and others |
+| PyInstaller, which packages the desktop app | GPL 2 or later, with an exception for the apps it packages |
+| Inno Setup, which makes the Windows installer | [Its own license](https://jrsoftware.org/files/is/license.txt) |
 | pillow-heif | BSD, including libheif and libde265 (LGPL 3) and x265 (GPL 2 or later) |
+
+The desktop app uses Qt unchanged, as separate files you can replace. Its code: [Qt](https://code.qt.io), [PySide6](https://code.qt.io/cgit/pyside/pyside-setup.git/).
 
 pillow-heif reads iPhone photos. Because of x265, anyone sharing a ready-made image of this app has to follow the GPL for the whole image. The app's own license allows that. Their code: [pillow-heif](https://github.com/bigcat88/pillow_heif), [libheif](https://github.com/strukturag/libheif), [libde265](https://github.com/strukturag/libde265) and [x265](https://bitbucket.org/multicoreware/x265_git).
 

@@ -1,4 +1,5 @@
 """Turns a template into a page."""
+import json
 import base64
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -26,7 +27,7 @@ def nice_date(text):
 
 
 templates.env.globals.update(cover=covers.cover, pen=covers.pen, PEN_PARTS=covers.PEN_PARTS,
-                             bottle=covers.bottle, BOTTLE_PARTS=covers.BOTTLE_PARTS, show=fields.show, COOKIE_SECURE=lambda: config.COOKIE_SECURE, FIELD_TYPES=fields.TYPES)
+                             bottle=covers.bottle, BOTTLE_PARTS=covers.BOTTLE_PARTS, show=fields.show, COOKIE_SECURE=lambda: config.COOKIE_SECURE, DESKTOP=lambda: config.DESKTOP, ALONE=lambda: bool(config.WINDOW_KEY), FIELD_TYPES=fields.TYPES)
 templates.env.filters["nice_date"] = nice_date
 
 
@@ -37,6 +38,8 @@ def render(request, template, db=None, user=None, status=200, **values):
         if user["role"] == "admin":
             values["backup_problem"] = backups.problem()
             values["lists_waiting"] = checklists.waiting(db)
+            saved = db.execute("SELECT waiting FROM server").fetchone()   # only ever there in the desktop app
+            values["sync_waiting"] = len(json.loads(saved["waiting"])) if saved else None
 
     def link(**changes):
         """This page's address with some of its options changed. None removes one."""

@@ -2,7 +2,7 @@
 import re
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app import auth, config, discogs, library, settings, vault
 from app.auth import Admin, User
@@ -18,12 +18,12 @@ def nobody(db):
     return not db.execute("SELECT 1 FROM users").fetchone()
 
 
-@router.get("/setup")
+@router.get("/setup", dependencies=[Depends(auth.on_a_server)])
 def setup(request: Request, db: DB):
     return render(request, "setup.html", typed={}) if nobody(db) else go("/login")
 
 
-@router.post("/setup")
+@router.post("/setup", dependencies=[Depends(auth.on_a_server)])
 def make_first_admin(request: Request, db: DB, form: Form):
     db.execute("BEGIN IMMEDIATE")   # so two people can't both be first
     if not nobody(db):
@@ -63,16 +63,20 @@ def save_discogs(request: Request, db: DB, user: Admin, form: Form):
     if not re.fullmatch(r"[A-Za-z0-9]{20,200}", token):
         return page(request, db, user, status=422, error="That doesn't look like a Discogs token. Copy the whole thing and try again.")
     try:
-        discogs.whose(token)
+        username = discogs.whose(token)
     except LookupFailed as error:
         return page(request, db, user, status=422, error=f"Not saved. {error}")
     settings.set_discogs_token(db, token)
+    if config.WINDOW_KEY:   # with only one person, the same token is for their want list too
+        db.execute("INSERT OR REPLACE INTO discogs_accounts (user_id, username, token) VALUES (?, ?, ?)", (user["id"], username, vault.lock(token)))
     return page(request, db, user, saved="Record lookups are on.")
 
 
 @router.post("/settings/discogs/remove")
 def remove_discogs(request: Request, db: DB, user: Admin):
     settings.set_discogs_token(db, "")
+    if config.WINDOW_KEY:
+        db.execute("DELETE FROM discogs_accounts WHERE user_id = ?", (user["id"],))
     return page(request, db, user, saved="The Discogs token has been removed.")
 
 

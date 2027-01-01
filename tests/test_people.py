@@ -111,11 +111,11 @@ def test_a_new_account_can_start_connected(ann):
 def test_people_who_already_share_stay_connected(tmp_path):
     connection = db.connect(tmp_path / "old.db")
     for file in db.MIGRATIONS[:12]:
-        connection.executescript(file.read_text())
+        connection.executescript(file.read_text("utf-8"))
     connection.executescript("""INSERT INTO users (id, username, display_name, password_hash, role) VALUES (1, 'a', 'A', '', 'member'), (2, 'b', 'B', '', 'member'), (3, 'c', 'C', '', 'member');
         INSERT INTO collections (id, owner_id, name) VALUES (5, 1, 'Books'), (6, 1, 'Pens'), (7, 2, 'Inks');
         INSERT INTO shares VALUES (5, 2, 'edit'), (6, 2, 'view'), (7, 1, 'view');""")
-    connection.executescript(db.MIGRATIONS[12].read_text())
+    connection.executescript(db.MIGRATIONS[12].read_text("utf-8"))
     assert {tuple(r) for r in connection.execute("SELECT * FROM connections")} == {(1, 2), (2, 1)}
 
 

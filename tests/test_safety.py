@@ -137,3 +137,17 @@ def test_numbers_too_big_for_the_database(ann):
 
 def test_the_longest_password_is_refused_before_it_is_checked():
     assert browser().post("/login", data={"username": "ann", "password": PASSWORD + "x" * 5000}).status_code == 401
+
+
+def test_scripts_say_they_are_scripts():
+    """Windows can have its own idea of what a .js file is, and browsers refuse one that says it's anything else."""
+    import subprocess
+    import sys
+    code = """if True:
+        import mimetypes
+        for ending in ('.js', '.css', '.svg'):
+            mimetypes.add_type('text/plain', ending)
+        from app import main
+        print(*(mimetypes.guess_type('a' + ending)[0] for ending in ('.js', '.css', '.svg')))"""
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert done.stdout.split() == ["text/javascript", "text/css", "image/svg+xml"], done.stderr

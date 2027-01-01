@@ -39,7 +39,7 @@ def set_password(db, user_id, password):
     if problem := auth.password_problem(password):
         return problem
     db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (auth.hash_password(password), user_id))
-    db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    auth.sign_out_everywhere(db, user_id)
 
 
 def someone(db, user_id):
@@ -88,7 +88,7 @@ def reset_password(request: Request, db: DB, user: Admin, user_id: int, form: Fo
         return page(request, db, user, status=422, error=f"Password for {person['display_name']}: {problem}")
     db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (auth.hash_password(password), user_id))
     if user_id != user["id"]:
-        db.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        auth.sign_out_everywhere(db, user_id)
     return page(request, db, user, saved=f"{person['display_name']} has a new password.")
 
 

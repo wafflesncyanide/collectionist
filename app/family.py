@@ -64,7 +64,7 @@ def make_child(db, person_id, adult_id):
     db.execute("UPDATE users SET role = 'child' WHERE id = ?", (person_id,))
     for statement in ("DELETE FROM guardians WHERE child_id = :id", "DELETE FROM connections WHERE user_id = :id OR other_id = :id",
                       "DELETE FROM family WHERE adult_id = :id", "DELETE FROM invites WHERE user_id = :id",
-                      "DELETE FROM discogs_accounts WHERE user_id = :id", "UPDATE collections SET wants_name = NULL WHERE owner_id = :id"):
+                      "DELETE FROM discogs_accounts WHERE user_id = :id", "DELETE FROM computers WHERE user_id = :id", "UPDATE collections SET wants_name = NULL WHERE owner_id = :id"):
         db.execute(statement, {"id": person_id})
     look_after(db, adult_id, person_id)
     people.end_broken_shares(db)

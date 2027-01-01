@@ -78,6 +78,13 @@ def forget_field(db, collection_id, field_id):
     _change(db, collection_id, change)
 
 
+def delete_field(db, field):
+    """Deletes a field, its value in every item, and any use of it in a saved filter."""
+    db.execute(f"UPDATE items SET custom = json_remove(custom, '$.\"{int(field['id'])}\"') WHERE collection_id = ?", (field["collection_id"],))
+    db.execute("DELETE FROM fields WHERE id = ?", (field["id"],))
+    forget_field(db, field["collection_id"], field["id"])
+
+
 def tags_in_use(db, owner_id):
     """Tags that saved filters look for. They're kept even while no item has them."""
     rows = db.execute("""SELECT query FROM shelves JOIN collections ON collections.id = collection_id

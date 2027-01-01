@@ -114,7 +114,7 @@ def test_mapping_can_be_changed_and_turned_off(ann):
 def test_upgrading_the_first_version_keeps_data_and_turns_lookup_on(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "old.db")
     old = sqlite3.connect(config.DB_FILE)
-    old.executescript(db.MIGRATIONS[0].read_text() + """;
+    old.executescript(db.MIGRATIONS[0].read_text("utf-8") + """;
         INSERT INTO users (username, display_name, password_hash, role) VALUES ('a', 'A', 'x', 'admin');
         INSERT INTO collections (owner_id, name, title_label) VALUES (1, 'Vinyl', 'Album'), (1, 'Books', 'Title');
         INSERT INTO fields (collection_id, label, type, position) VALUES (1, 'Artist', 'text', 1), (1, 'My notes', 'text', 2), (2, 'Genre', 'text', 1);
