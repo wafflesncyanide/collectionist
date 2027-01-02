@@ -90,17 +90,19 @@ def for_linux(version, fetch):
 
 def sign(app):
     """A Mac refuses an app whose signature is broken. This one only shows that the app is whole, not who made it.
-    PyInstaller signs everything in one go, which leaves Qt's web engine with a broken one. So sign each part again, the innermost first,
-    as what's around it records its signature. Each is checked straight away, so if one is wrong the log says which."""
+    Each part is signed before what's around it, which records its signature, and checked straight away, so if one is wrong the log says which."""
     parts = [x for x in app.rglob("*") if x.suffix in (".app", ".framework") and x.is_dir() and not x.is_symlink()]
     for part in [*sorted(parts, key=lambda x: len(x.parts), reverse=True), app]:
-        subprocess.run(["codesign", "--force", "--sign", "-", part], check=True)
-        if subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=4", part], stdout=subprocess.DEVNULL).returncode:
-            subprocess.run(["find", part, "-maxdepth", "4", "-not", "-name", "*.pak", "-ls"])
-            sys.exit(f"The signature of {part.name} is broken.")
+        for command in (["--force", "--sign", "-"], ["--verify", "--deep", "--strict"]):
+            done = subprocess.run(["codesign", *command, part], capture_output=True, text=True)
+            if done.returncode:
+                inside = [str(x) for x in sorted(app.rglob("QtWebEngineCore.framework/Versions/*/*"))]
+                sys.exit("\n".join([f"The signature of {part} is broken.", done.stderr, "The web engine has:", *inside]))
 
 
 def for_mac(version):
+    from desktop import mac
+    mac.tidy()
     package()
     sign(WORK / "program" / "Collectionist.app")
     disk = WORK / "disk"

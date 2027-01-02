@@ -324,3 +324,17 @@ def test_laying_out_the_package(tmp_path):
     assert (tmp_path / "AppDir/AppRun").read_text("utf-8") == "x" and (tmp_path / "AppDir/.DirIcon").read_text("utf-8").startswith("<svg")
     entry = (tmp_path / "AppDir/collectionist.desktop").read_text("utf-8")
     assert "\nExec=collectionist\n" in entry and "\nIcon=collectionist\n" in entry and "TryExec" not in entry
+
+
+def test_a_mac_loses_only_the_empty_folder(tmp_path):
+    from desktop import mac
+    versions = tmp_path / "Qt" / "lib" / "QtWebEngineCore.framework" / "Versions"
+    (versions / "A" / "Resources").mkdir(parents=True)
+    mac.tidy(tmp_path)   # nothing to do
+    (versions / "Resources").mkdir()
+    mac.tidy(tmp_path)
+    assert [x.name for x in versions.iterdir()] == ["A"] and (versions / "A" / "Resources").is_dir()
+    (versions / "Resources").mkdir()
+    (versions / "Resources" / "needed").touch()
+    mac.tidy(tmp_path)
+    assert (versions / "Resources" / "needed").exists()
