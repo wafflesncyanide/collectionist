@@ -88,10 +88,21 @@ def for_linux(version, fetch):
     return file
 
 
+def sign(app):
+    """A Mac refuses an app whose signature is broken. This one only shows that the app is whole, not who made it.
+    PyInstaller signs everything in one go, which leaves Qt's web engine with a broken one. So sign each part again, the innermost first,
+    as what's around it records its signature. Each is checked straight away, so if one is wrong the log says which."""
+    parts = [x for x in app.rglob("*") if x.suffix in (".app", ".framework") and x.is_dir() and not x.is_symlink()]
+    for part in [*sorted(parts, key=lambda x: len(x.parts), reverse=True), app]:
+        subprocess.run(["codesign", "--force", "--sign", "-", part], check=True)
+        if subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=4", part], stdout=subprocess.DEVNULL).returncode:
+            subprocess.run(["find", part, "-maxdepth", "4", "-not", "-name", "*.pak", "-ls"])
+            sys.exit(f"The signature of {part.name} is broken.")
+
+
 def for_mac(version):
-    # A Mac refuses an app whose signature is broken, so stop here if it is. This signature only shows the app is whole, not who made it.
-    os.environ.update(PYINSTALLER_STRICT_BUNDLE_CODESIGN_ERROR="1", PYINSTALLER_VERIFY_BUNDLE_SIGNATURE="1")
     package()
+    sign(WORK / "program" / "Collectionist.app")
     disk = WORK / "disk"
     shutil.rmtree(disk, ignore_errors=True)
     disk.mkdir()
